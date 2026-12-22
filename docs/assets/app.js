@@ -5,7 +5,7 @@
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.4.0";
+  const APP_VERSION = "1.4.1";
   const ASHRAE_LIMITS = { W17: 17.0, W27: 27.0, W32: 32.0, W45: 45.0 };
   const IEEE_519_VTHD = { "<=1kV": 8.0, "1kV-69kV": 5.0, "69kV-161kV": 2.5 };
   const ENCLOSURE_FACTORS = { OPEN: 1.0, NEMA_1: 1.0, NEMA_3R: 0.96, NEMA_12: 0.92, NEMA_4X: 0.90 };
@@ -83,6 +83,8 @@
     runtimeMode: "STATIC_DEMO", // LIVE_API | STATIC_DEMO
     apiBase: (window.DCIQ_API_BASE || readStorage("dciq_api_base", "")).replace(/\/$/, ""),
     snapshot: null,
+    manifest: null,
+    healthInfo: null,
     view: "mission-control",
     detailAssetId: null,
     detailTab: "Overview",
@@ -1057,6 +1059,31 @@
     const txt = `DataCenter IQ v${APP_VERSION} — ${state.snapshot.project.project_id}\nGate: ${live.gate} | Score: ${live.avgScore.toFixed(1)}/100 | Blocked: ${live.blocked}/4 | Mode: ${state.runtimeMode}\n© Nikhil Bhoite · DataCenter IQ`;
     try { await navigator.clipboard.writeText(txt); showToast("Executive Summary copied"); } catch (_e) { showToast("Copy unavailable"); }
   };
+  function closeReleaseModal() { document.getElementById("release-modal")?.classList.remove("open"); }
+  function openReleaseModal() {
+    const m = state.manifest;
+    const body = document.getElementById("release-modal-body");
+    if (!body) return;
+    const sha = m?.commit_sha_short || state.healthInfo?.commit_sha || "local";
+    const relDate = m?.release_date_utc ? m.release_date_utc.slice(0, 19).replace("T", " ") + " UTC" : "Offline fallback";
+    const filesHtml = m?.files
+      ? `<div class="table-wrap" style="margin-top:10px;"><table><thead><tr><th>Artifact</th><th>Bytes</th><th>SHA-256</th></tr></thead><tbody>${Object.entries(m.files).map(([f, meta]) => `<tr><td class="mono">${esc(f)}</td><td class="mono">${esc(meta.bytes)}</td><td><span class="hash-chip" title="${esc(meta.sha256)}">${esc(meta.sha256.slice(0, 20))}…</span></td></tr>`).join("")}</tbody></table></div>`
+      : `<div class="empty-state" style="padding:12px;">Manifest offline — serve via GitHub Pages or FastAPI to inspect SHA-256 parity hashes.</div>`;
+    body.innerHTML = `
+      <div class="kv-row"><span>Release Version</span><strong class="mono">v${esc(m?.version || APP_VERSION)}</strong></div>
+      <div class="kv-row"><span>Commit SHA</span><span class="mono">${esc(sha)}</span></div>
+      <div class="kv-row"><span>Release Date</span><span class="mono">${esc(relDate)}</span></div>
+      <div class="kv-row"><span>Active Runtime Mode</span><span class="pill ${state.runtimeMode === "LIVE_API" ? "pill-ok" : "pill-warn"}">${esc(state.runtimeMode)}</span></div>
+      <div class="kv-row"><span>Calculation Engine</span><span class="mono">${esc(m?.engine_version || "1.4.0-validated")}</span></div>
+      <div class="kv-row"><span>Verified Test Count</span><span class="mono">${esc(m?.pytest_count ?? "171")} passed · ${esc(m?.ruff_errors ?? 0)} ruff errors</span></div>
+      ${filesHtml}
+      <div style="margin-top:8px; font-size:10.5px; color:var(--text-muted); font-family:var(--mono);">© Nikhil Bhoite · DataCenter IQ</div>
+    `;
+    document.getElementById("release-modal")?.classList.add("open");
+  }
+  window.openReleaseModal = openReleaseModal;
+  window.closeReleaseModal = closeReleaseModal;
+
   window.closeConfirmModal = closeConfirmModal;
   window.confirmGovernanceExecution = confirmGovernanceExecution;
   window.endTour = endTour;
@@ -1064,7 +1091,7 @@
 
   document.addEventListener("keydown", (ev) => {
     const tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toLowerCase() : "";
-    if (ev.key === "Escape") { closeConfirmModal(); window.closeMobileSidebar(); if (state.tourIdx >= 0) endTour(); return; }
+    if (ev.key === "Escape") { closeConfirmModal(); closeReleaseModal(); window.closeMobileSidebar(); if (state.tourIdx >= 0) endTour(); return; }
     if (tag === "input" || tag === "textarea" || tag === "select" || ev.metaKey || ev.ctrlKey || ev.altKey) return;
     const k = ev.key.toLowerCase();
     if (ev.key === "/") { ev.preventDefault(); document.getElementById("global-search").focus(); }
@@ -1091,9 +1118,17 @@
       const h = await fetch(apiUrl("/api/v1/health"), { cache: "no-store" });
       if (h.ok) {
         const info = await h.json();
-        if (info && info.service === "datacenter-iq") state.runtimeMode = "LIVE_API";
+        if (info && info.service === "datacenter-iq") {
+          state.runtimeMode = "LIVE_API";
+          state.healthInfo = info;
+        }
       }
     } catch (_e) { state.runtimeMode = "STATIC_DEMO"; }
+
+    try {
+      const mResp = await fetch("./release_manifest.json", { cache: "no-store" });
+      if (mResp.ok) state.manifest = await mResp.json();
+    } catch (_e) { state.manifest = null; }
 
     try {
       const resp = await fetch("./dc001_snapshot.json", { cache: "no-store" });

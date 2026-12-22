@@ -1,5 +1,7 @@
 # DataCenter IQ
 
+*AI-Native Infrastructure Engineering Intelligence*
+
 **Live Interactive Workbench (GitHub Pages):** [https://nikhilbhoite9596.github.io/ai-native-datacenter-npi-intelligence/](https://nikhilbhoite9596.github.io/ai-native-datacenter-npi-intelligence/)
 
 **AI-Native Data Center NPI & Infrastructure Intelligence** — a modular-monolith engineering platform combining deterministic calculations, structured commissioning workflows, evidence traceability, risk management, fail-closed governance, and orchestrated AI analysis.
@@ -18,7 +20,13 @@
 - **Advanced Electrical Engine (`POST /api/v1/calculations/electrical/advanced`)**: Extends N+1 capacity checks with IEEE 519 synthetic harmonic limits (`V_THD <= 3.0%`, `I_TDD <= 5.0%`), short-circuit AIC interrupting margin (`>= 15%`), and ambient temperature busbar derating. Preserves legacy `POST /api/v1/calculations/electrical`.
 - **Advanced Thermal & Liquid-Cooling Engine (`POST /api/v1/calculations/thermal/advanced`)**: Extends flow/ΔT/capacity envelope checks with selectable ASHRAE liquid-cooling classes (`W17`, `W27`, `W32`, `W45`), CDU secondary-loop ΔP vs. pump head margin (`kPa`), and hydrostatic/pneumatic leak-test pressure-decay checks. Preserves legacy `POST /api/v1/calculations/thermal`.
 - **Live OpenAI Agent Mode & Hardened Critic (`backend/app/agents/orchestrator.py`)**: Uses `deterministic-grounded-local` by default when `OPENAI_API_KEY` is unset, optionally switches to `openai-grounded-live` with strict timeout and typed Pydantic parsing when configured (with automatic deterministic fallback), and scans evidence `title`, `description`, and `raw_content` for multi-line, case-varied, and role-spoofing prompt-injection payloads with zero gate overrides.
-- **Automated Verification**: `ruff check app tests` (`All checks passed!`) and `pytest -v` (**169 passed** across core readiness, NPI, supplier CAPA, mechanical, G0–G6 lifecycle gates, v1.1 eval suite, v1.2 engineering validation, and v1.4 fail-closed/integration tests).
+- **Automated Verification**: `ruff check app tests` (`All checks passed!`) and `pytest -v` (**172 passed** across core readiness, NPI, supplier CAPA, mechanical, G0–G6 lifecycle gates, v1.1 eval suite, v1.2 engineering validation, v1.4 fail-closed/integration, and v1.4.1 release manifest parity tests).
+
+## v1.4.1 Release Hardening & Deployment Parity
+
+- **Release Manifest & Parity Verification:** `scripts/generate_release_manifest.py` emits `docs/release_manifest.json` with version, commit SHA, UTC release timestamp, verified test count, and SHA-256 hashes of all published `docs/` artifacts; `scripts/verify_release_parity.py` verifies local or `--live-url` GitHub Pages deployment parity (exiting non-zero on mismatch).
+- **Clickable Release-Info Modal:** Clicking the `v1.4.1` pill in the sidebar or footer displays release metadata, active runtime mode (`LIVE_API` vs. `STATIC_DEMO`), calculation engine version (`1.4.0-validated`), verified test count, and artifact SHA-256 hashes.
+- **Health Endpoint Metadata:** `GET /api/v1/health` exposes `version` (`1.4.1`), `commit_sha`, and `engine_version` (`1.4.0-validated`).
 
 ## v1.4.0 Engineering Integrity & Full-Stack Integration
 

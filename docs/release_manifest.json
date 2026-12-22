@@ -1,0 +1,31 @@
+{
+  "version": "1.4.1",
+  "engine_version": "1.4.0-validated",
+  "commit_sha_short": "a560441",
+  "commit_sha": "a56044164bc7c7f597cc7ba1f8c89c62b664ed1e",
+  "release_date_utc": "2026-12-22T02:43:07.077653+00:00",
+  "pytest_count": 172,
+  "ruff_errors": 0,
+  "files": {
+    "docs/index.html": {
+      "sha256": "15bd6328d8416b48736cbfa0568900e2bfd483f7a2987a1884431ffde3b1f059",
+      "bytes": 46384
+    },
+    "docs/assets/tokens.css": {
+      "sha256": "5892ca481af427c2065c5cce684492465297b0a34a828d91d4887e0992337f08",
+      "bytes": 3508
+    },
+    "docs/assets/app.css": {
+      "sha256": "2b97f760eaa9f2fde251a4450069a45e5e6f01a88b401ee05d9faaec8fc53307",
+      "bytes": 26312
+    },
+    "docs/assets/app.js": {
+      "sha256": "f065d6e2924eaf2b27d3ed259aa0da4275182500d4d606916c41c4c2f2f98d82",
+      "bytes": 96904
+    },
+    "docs/dc001_snapshot.json": {
+      "sha256": "9b69b2c67fc205bc8fe3ab76d04ecdc7b841df18b7d2f363643f4f1c905d4b75",
+      "bytes": 56140
+    }
+  }
+}

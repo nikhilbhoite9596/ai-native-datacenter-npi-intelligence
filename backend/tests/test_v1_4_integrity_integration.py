@@ -118,6 +118,81 @@ def test_e02_legacy_calc_routes_deprecated_in_openapi() -> None:
 def test_v14_app_version_and_static_serving() -> None:
     client = _client()
     schema = client.get("/openapi.json").json()
-    assert schema["info"]["version"] == "1.4.0"
-    assert "v1.4.0" in client.get("/").text
+    assert schema["info"]["version"] == "1.4.1"
+    assert "v1.4.1" in client.get("/").text
     assert client.get("/assets/app.css").status_code == 200
+
+
+def test_v141_health_exposes_version_commit_and_engine() -> None:
+    client = _client()
+    r = client.get("/api/v1/health")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["version"] == "1.4.1"
+    assert data["engine_version"] == "1.4.0-validated"
+    assert isinstance(data["commit_sha"], str) and len(data["commit_sha"]) > 0
+
+
+def test_v141_release_manifest_hashes_match_disk() -> None:
+    import hashlib
+    import json
+    from pathlib import Path
+
+    repo_root = Path(__file__).resolve().parents[2]
+    manifest = json.loads((repo_root / "docs" / "release_manifest.json").read_text(encoding="utf-8"))
+    assert manifest["version"] == "1.4.1"
+    assert manifest["ruff_errors"] == 0
+    for rel, meta in manifest["files"].items():
+        actual = hashlib.sha256((repo_root / rel).read_bytes()).hexdigest()
+        assert actual == meta["sha256"], f"SHA-256 mismatch for {rel}"
+
+
+def test_v141_validated_endpoints_fail_closed_when_flags_omitted() -> None:
+    client = _client()
+    el = client.post(
+        "/api/v1/calculations/electrical/validated",
+        json={
+            "asset_id": "SWG-001",
+            "total_modules": 5,
+            "module_capacity_kw": 500.0,
+            "required_capacity_kw": 1200.0,
+            "pcc_location": "MV-BUS-A",
+            "voltage_class": "1kV-69kV",
+            "isc_il_ratio": 30.0,
+            "voltage_thd_pct": 2.0,
+            "current_tdd_pct": 3.5,
+            "available_fault_current_ka": 70.0,
+            "switchgear_aic_rating_ka": 100.0,
+            "busbar_rated_amps": 2000.0,
+        },
+    )
+    assert el.status_code == 200
+    assert el.json()["status"] == "FAILED"
+    assert "SHORT_CIRCUIT_SUITABILITY_AND_STUDIES" in el.json()["checks_failed"]
+
+    th = client.post(
+        "/api/v1/calculations/thermal/validated",
+        json={
+            "asset_id": "CDU-001",
+            "supply_temp_c": 27.5,
+            "delta_t_c": 10.0,
+            "connected_load_kw": 1100.0,
+            "design_peak_load_kw": 1000.0,
+            "actual_operating_load_kw": 820.0,
+            "nominal_cdu_capacity_kw": 1500.0,
+            "available_redundant_capacity_kw": 1250.0,
+            "configured_flow_lpm": 1550.0,
+            "loop_dp_kpa": 110.0,
+            "filter_dp_kpa": 20.0,
+            "fouling_allowance_kpa": 15.0,
+            "pump_head_at_required_flow_kpa": 200.0,
+            "test_procedure_id": "PROC-HYDRO-001",
+            "instrument_accuracy_kpa": 0.25,
+            "leak_test_initial_pressure_kpa": 400.0,
+            "leak_test_final_pressure_kpa": 399.0,
+            "hold_duration_min": 120.0,
+        },
+    )
+    assert th.status_code == 200
+    assert th.json()["status"] == "FAILED"
+    assert "LEAK_TEST_PROCEDURE" in th.json()["checks_failed"]

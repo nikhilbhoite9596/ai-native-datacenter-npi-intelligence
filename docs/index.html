@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DataCenter IQ v1.4.0 — Enterprise Infrastructure Intelligence</title>
+  <title>DataCenter IQ v1.4.1 — Enterprise Infrastructure Intelligence</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -24,7 +24,7 @@
           <div class="brand-mark">IQ</div>
           <div class="brand-text">
             <div class="brand-name">DataCenter IQ</div>
-            <div class="brand-ver">v1.4.0 · DC-001 (Synthetic)</div>
+            <div class="brand-ver"><button class="release-pill" onclick="openReleaseModal()" title="View Release &amp; Deployment Parity Manifest">v1.4.1</button> · DC-001 (Synthetic)</div>
           </div>
         </div>
         <button class="icon-btn" id="sidebar-collapse-btn" onclick="toggleSidebar()" title="Collapse sidebar" aria-label="Toggle sidebar">
@@ -87,13 +87,27 @@
       <main id="workspace" class="content" tabindex="-1"></main>
 
       <footer class="site-footer">
-        <span>© 2026 Nikhil Bhoite · DataCenter IQ v1.4.0 · All Rights Reserved</span>
+        <span>© 2026 Nikhil Bhoite · DataCenter IQ <button class="release-pill" onclick="openReleaseModal()" title="Open Release &amp; Deployment Parity Manifest">v1.4.1</button> · All Rights Reserved</span>
         <span id="footer-meta">
           <span class="pro-only" style="color:var(--accent-cyan); margin-right:10px;">Shortcuts: 1–4 · / · G · S · R · Esc</span>
           <span id="footer-mode-stamp">Static Snapshot</span> ·
           <a href="https://github.com/nikhilbhoite9596/ai-native-datacenter-npi-intelligence" target="_blank" rel="noopener">GitHub ↗</a>
         </span>
       </footer>
+    </div>
+  </div>
+
+  <!-- Release & Deployment Parity Modal -->
+  <div id="release-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="release-title">
+    <div class="modal-card" style="width:min(620px, 100%);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h3 id="release-title" style="margin:0; font-size:15px;">Release &amp; Deployment Parity Manifest</h3>
+        <button class="icon-btn" onclick="closeReleaseModal()" aria-label="Close release modal"><i data-lucide="x"></i></button>
+      </div>
+      <div id="release-modal-body" style="font-size:12px; color:var(--text-secondary);"></div>
+      <div style="display:flex; justify-content:flex-end; margin-top:14px;">
+        <button class="btn-ghost" onclick="closeReleaseModal()">Close</button>
+      </div>
     </div>
   </div>
 

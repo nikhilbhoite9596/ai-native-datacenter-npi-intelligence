@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import subprocess
 from datetime import UTC, datetime
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.agents.orchestrator import OrchestratedAnalysisResponse, run_orchestrated_analysis
+from app.core.config import get_settings
 from app.db.repository import DataRepository
 from app.engines.commissioning import CommissioningOverview, evaluate_commissioning
 from app.engines.electrical import (
@@ -77,11 +80,30 @@ def _require_project(repo: DataRepository, project_id: str) -> ProjectCreate:
     return project
 
 
+def _get_commit_sha() -> str:
+    try:
+        repo_root = Path(__file__).resolve().parents[4]
+        out = subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=str(repo_root),
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=2,
+        )
+        return out.strip()
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+
+
 @router.get("/health")
 def health(repo: DataRepository = Depends(get_repo)) -> dict[str, object]:
+    settings = get_settings()
     return {
         "status": "ok",
         "service": "datacenter-iq",
+        "version": settings.app_version,
+        "commit_sha": _get_commit_sha(),
+        "engine_version": "1.4.0-validated",
         "projects_loaded": len(repo.list_projects()),
     }
 
