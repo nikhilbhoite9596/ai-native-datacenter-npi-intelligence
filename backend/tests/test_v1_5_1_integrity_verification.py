@@ -54,7 +54,7 @@ def test_contract_derives_inputs_and_hash_is_reproducible() -> None:
     t = datetime(2026, 12, 21, 12, 0, tzinfo=UTC)
     r1 = build_project_engineering_assessments(p, t)
     r2 = build_project_engineering_assessments(p, t)
-    assert r1.engine_version == "1.5.1-verified"
+    assert r1.engine_version == "1.5.2-verified"
     assert r1.missing_input_count == 0
     for a1, a2 in zip(r1.assessments, r2.assessments, strict=True):
         assert a1.input_snapshot_hash == a2.input_snapshot_hash

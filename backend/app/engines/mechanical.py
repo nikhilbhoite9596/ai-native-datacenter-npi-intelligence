@@ -244,6 +244,7 @@ class PumpOperatingPointInput(BaseModel):
     speed_ratio: float = Field(1.0, gt=0.2, le=1.25, description="VFD affinity ratio N/N_rated.")
     pump_count: int = Field(1, ge=1, le=6)
     arrangement: str = Field("SINGLE", pattern="^(SINGLE|PARALLEL|SERIES)$")
+    residual_tolerance_kpa: float = Field(0.05, gt=0.0, le=5.0, description="Max allowable head residual (kPa).")
     synthetic_demo_curve: bool = True
     manufacturer_criteria_verified: bool = False
     measured_inputs: list[str] = Field(default_factory=list)
@@ -364,7 +365,12 @@ def calculate_pump_operating_point(
         elif f_hi > 0.0:
             extrapolation_blocked = True
 
-    intersection_valid = intersection_count == 1 and not extrapolation_blocked
+    intersection_valid = (
+        intersection_count == 1
+        and not extrapolation_blocked
+        and residual_kpa <= inp.residual_tolerance_kpa
+    )
+    converged = intersection_valid
     npsh_margin_m = inp.npsh_available_m - inp.npsh_required_m
     flow_ok = intersection_valid and q_op >= inp.required_flow_lpm
     bep_ok = intersection_valid and (inp.bep_min_lpm <= q_op <= inp.bep_max_lpm)
@@ -484,7 +490,7 @@ def calculate_pump_operating_point(
         assessment_id=f"UEA-PUMP-{inp.equipment_id}",
         domain="MECHANICAL",
         asset_id=inp.equipment_id,
-        status="EVALUATED" if math_ok else "BLOCKED",
+        status="EVALUATED" if (math_ok and converged) else "FAILED",
         requirement_revision="REV-3.0",
         input_snapshot_hash=compute_input_snapshot_hash(inp_dump),
         evaluation_timestamp=eval_time,
@@ -522,6 +528,9 @@ def calculate_pump_operating_point(
             "solver_method": QuantityValue(value=method, unit="method"),
             "iterations": QuantityValue(value=iterations, unit="count"),
             "residual_kpa": QuantityValue(value=round(residual_kpa, 5), unit="kPa"),
+            "residual_tolerance_kpa": QuantityValue(value=inp.residual_tolerance_kpa, unit="kPa"),
+            "converged": QuantityValue(value=converged, unit="bool"),
+            "curve_classification": QuantityValue(value="SYNTHETIC_DEMO" if inp.synthetic_demo_curve else "OEM_CURVE", unit="label"),
             "synthetic_demo_curve": QuantityValue(value=inp.synthetic_demo_curve, unit="bool"),
         },
         validation_checks=checks,

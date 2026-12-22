@@ -1,6 +1,6 @@
 {
   "schema_version": "1.5",
-  "generated_at": "2026-12-22T03:10:37.520571+00:00",
+  "generated_at": "2026-12-22T03:20:05.951269+00:00",
   "project": {
     "project_id": "DC-001",
     "name": "Project DC-001: Hyperscale AI Facility Readiness (Synthetic)",
@@ -377,7 +377,7 @@
   },
   "readiness": {
     "project_id": "DC-001",
-    "evaluated_at": "2026-12-22T03:10:37.520571Z",
+    "evaluated_at": "2026-12-22T03:20:05.951269Z",
     "overall_gate_status": "CRITICAL_BLOCK",
     "assets_evaluated": 4,
     "assets_blocked": 4,
@@ -732,7 +732,7 @@
   },
   "npi_readiness": {
     "project_id": "DC-001",
-    "evaluated_at": "2026-12-22T03:10:37.520571Z",
+    "evaluated_at": "2026-12-22T03:20:05.951269Z",
     "overall_npi_score": 42.5,
     "overall_gate_status": "CRITICAL_BLOCK",
     "asset_scores": [
@@ -874,6 +874,9 @@
         "evidence_ids": [
           "EVD-UPS-001"
         ],
+        "canonical_statuses": {
+          "EVD-UPS-001": "UNVERIFIED"
+        },
         "status": "COVERED"
       },
       {
@@ -883,6 +886,9 @@
         "evidence_ids": [
           "EVD-UPS-002"
         ],
+        "canonical_statuses": {
+          "EVD-UPS-002": "UNVERIFIED"
+        },
         "status": "INCOMPLETE"
       },
       {
@@ -890,6 +896,7 @@
         "asset_id": "UPS-001",
         "required_revision": "REV-2.1",
         "evidence_ids": [],
+        "canonical_statuses": {},
         "status": "MISSING"
       },
       {
@@ -899,6 +906,9 @@
         "evidence_ids": [
           "EVD-SWG-001"
         ],
+        "canonical_statuses": {
+          "EVD-SWG-001": "UNVERIFIED"
+        },
         "status": "COVERED"
       },
       {
@@ -908,6 +918,9 @@
         "evidence_ids": [
           "EVD-CDU-001"
         ],
+        "canonical_statuses": {
+          "EVD-CDU-001": "UNVERIFIED"
+        },
         "status": "COVERED"
       },
       {
@@ -918,6 +931,10 @@
           "EVD-RCK-001A",
           "EVD-RCK-001B"
         ],
+        "canonical_statuses": {
+          "EVD-RCK-001A": "SUPERSEDED",
+          "EVD-RCK-001B": "UNVERIFIED"
+        },
         "status": "CONFLICTING_REVISION"
       }
     ],
@@ -927,7 +944,7 @@
   },
   "commissioning": {
     "project_id": "DC-001",
-    "evaluated_at": "2026-12-22T03:10:37.520571Z",
+    "evaluated_at": "2026-12-22T03:20:05.951269Z",
     "level_distribution": {
       "L1_FAT": 0,
       "L2_RECEIPT": 0,
@@ -1055,7 +1072,7 @@
   },
   "mechanical": {
     "project_id": "DC-001",
-    "evaluated_at": "2026-12-22T03:10:37.520571Z",
+    "evaluated_at": "2026-12-22T03:20:05.951269Z",
     "equipment_count": 4,
     "equipment_blocked": 1,
     "overall_gate_status": "CRITICAL_BLOCK",
@@ -1127,7 +1144,7 @@
   },
   "lifecycle_gates": {
     "project_id": "DC-001",
-    "evaluated_at": "2026-12-22T03:10:37.520571Z",
+    "evaluated_at": "2026-12-22T03:20:05.951269Z",
     "current_gate": "G1",
     "overall_gate_status": "CRITICAL_BLOCK",
     "gates": [
@@ -1377,8 +1394,8 @@
   },
   "engineering_assessments": {
     "project_id": "DC-001",
-    "engine_version": "1.5.1-verified",
-    "evaluated_at": "2026-12-22T03:10:37.520571Z",
+    "engine_version": "1.5.2-verified",
+    "evaluated_at": "2026-12-22T03:20:05.951269Z",
     "assessment_count": 7,
     "mathematically_acceptable_count": 3,
     "missing_input_count": 0,
@@ -1391,8 +1408,8 @@
         "status": "BLOCKED",
         "requirement_revision": "REV-2.1",
         "input_snapshot_hash": "834b6d8a0b21b087c504dcee7d1b96ab13266be48ab9d0e3bc94415f71e665f9",
-        "evaluation_timestamp": "2026-12-22T03:10:37.520571Z",
-        "evaluated_at": "2026-12-22T03:10:37.520571Z",
+        "evaluation_timestamp": "2026-12-22T03:20:05.951269Z",
+        "evaluated_at": "2026-12-22T03:20:05.951269Z",
         "inputs": {
           "asset_id": "UPS-001",
           "total_modules": 6,
@@ -1453,6 +1470,18 @@
             "validation_status": "PENDING"
           }
         },
+        "threshold_provenance": [
+          {
+            "threshold_id": "THR-ELEC-HEADROOM-UPS",
+            "value": 15.0,
+            "unit": "%",
+            "source": "SYNTHETIC_DC001_SPEC:UPS-R-001",
+            "revision": "REV-2.1",
+            "applicable_asset": "UPS-001",
+            "approval_status": "SYNTHETIC_DEMO",
+            "effective_date": "2026-12-01"
+          }
+        ],
         "applicable_requirements": [
           {
             "requirement_id": "UPS-R-001",
@@ -1491,8 +1520,8 @@
           }
         ],
         "calculations": {
-          "engine_version": "1.5.1-verified",
-          "calculation_provenance": "deterministic-backend-v1.5.1",
+          "engine_version": "1.5.2-verified",
+          "calculation_provenance": "deterministic-backend-v1.5.2",
           "equations": [
             "margin% = (post_failure_kw - required_kw) / post_failure_kw * 100",
             "V_THD <= limit(voltage_class)",
@@ -1681,8 +1710,8 @@
         "status": "BLOCKED",
         "requirement_revision": "REV-1.4",
         "input_snapshot_hash": "b87d207b74344143e6bdd89678d98a492016a940c7a39363698233dc6115270e",
-        "evaluation_timestamp": "2026-12-22T03:10:37.520571Z",
-        "evaluated_at": "2026-12-22T03:10:37.520571Z",
+        "evaluation_timestamp": "2026-12-22T03:20:05.951269Z",
+        "evaluated_at": "2026-12-22T03:20:05.951269Z",
         "inputs": {
           "asset_id": "SWG-001",
           "total_modules": 5,
@@ -1737,7 +1766,7 @@
             "source_entity": "SWG-001",
             "source_record": "EVD-SWG-001",
             "source_revision": "REV-1.4",
-            "source_timestamp": "2026-12-22T03:10:37.520571+00:00",
+            "source_timestamp": "2026-12-22T03:20:05.951269+00:00",
             "unit": "kW",
             "origin": "DERIVED",
             "validation_status": "FAILED"
@@ -1752,6 +1781,18 @@
             "validation_status": "PENDING"
           }
         },
+        "threshold_provenance": [
+          {
+            "threshold_id": "THR-ELEC-HEADROOM",
+            "value": 15.0,
+            "unit": "%",
+            "source": "SYNTHETIC_DC001_SPEC:SWG-R-001",
+            "revision": "REV-1.4",
+            "applicable_asset": "SWG-001",
+            "approval_status": "SYNTHETIC_DEMO",
+            "effective_date": "2026-12-01"
+          }
+        ],
         "applicable_requirements": [
           {
             "requirement_id": "SWG-R-001",
@@ -1767,8 +1808,8 @@
           }
         ],
         "calculations": {
-          "engine_version": "1.5.1-verified",
-          "calculation_provenance": "deterministic-backend-v1.5.1",
+          "engine_version": "1.5.2-verified",
+          "calculation_provenance": "deterministic-backend-v1.5.2",
           "equations": [
             "margin% = (post_failure_kw - required_kw) / post_failure_kw * 100",
             "V_THD <= limit(voltage_class)",
@@ -1937,8 +1978,8 @@
         "status": "BLOCKED",
         "requirement_revision": "REV-3.0",
         "input_snapshot_hash": "c97e712ad0f1b41fee13c8036fcfb54908b7a1324a9931201132630da65b71d7",
-        "evaluation_timestamp": "2026-12-22T03:10:37.520571Z",
-        "evaluated_at": "2026-12-22T03:10:37.520571Z",
+        "evaluation_timestamp": "2026-12-22T03:20:05.951269Z",
+        "evaluated_at": "2026-12-22T03:20:05.951269Z",
         "inputs": {
           "asset_id": "CDU-001",
           "ashrae_class": "W32",
@@ -1971,7 +2012,7 @@
             "source_entity": "CDU-001",
             "source_record": "EVD-CDU-001",
             "source_revision": "REV-3.0",
-            "source_timestamp": "2026-12-22T03:10:37.520571+00:00",
+            "source_timestamp": "2026-12-22T03:20:05.951269+00:00",
             "unit": "degC",
             "origin": "MEASURED",
             "validation_status": "FAILED"
@@ -1995,6 +2036,28 @@
             "validation_status": "PENDING"
           }
         },
+        "threshold_provenance": [
+          {
+            "threshold_id": "THR-THERM-SUPPLY-MAX",
+            "value": 32.0,
+            "unit": "degC",
+            "source": "SYNTHETIC_DC001_SPEC:CDU-R-001 (ASHRAE W32 label)",
+            "revision": "REV-3.0",
+            "applicable_asset": "CDU-001",
+            "approval_status": "SYNTHETIC_DEMO",
+            "effective_date": "2026-12-01"
+          },
+          {
+            "threshold_id": "THR-THERM-CAPACITY-MARGIN",
+            "value": 15.0,
+            "unit": "%",
+            "source": "SYNTHETIC_DC001_SPEC:CDU-R-001",
+            "revision": "REV-3.0",
+            "applicable_asset": "CDU-001",
+            "approval_status": "SYNTHETIC_DEMO",
+            "effective_date": "2026-12-01"
+          }
+        ],
         "applicable_requirements": [
           {
             "requirement_id": "CDU-R-001",
@@ -2010,8 +2073,8 @@
           }
         ],
         "calculations": {
-          "engine_version": "1.5.1-verified",
-          "calculation_provenance": "deterministic-backend-v1.5.1",
+          "engine_version": "1.5.2-verified",
+          "calculation_provenance": "deterministic-backend-v1.5.2",
           "equations": [
             "T_supply <= T_class_max",
             "Q = m_dot * Cp(T_mean) * delta_T; configured_LPM >= required_LPM",
@@ -2166,8 +2229,8 @@
         "status": "EVALUATED",
         "requirement_revision": "REV-3.0",
         "input_snapshot_hash": "e5d4fc4f5fa7332de2f409e50f829a62ec7f9da931f71cf647d2b1c89ffd643d",
-        "evaluation_timestamp": "2026-12-22T03:10:37.520571Z",
-        "evaluated_at": "2026-12-22T03:10:37.520571Z",
+        "evaluation_timestamp": "2026-12-22T03:20:05.951269Z",
+        "evaluated_at": "2026-12-22T03:20:05.951269Z",
         "inputs": {
           "equipment_id": "MECH-PMP-001",
           "asset_id": "CDU-001",
@@ -2188,6 +2251,7 @@
           ]
         },
         "input_provenance": {},
+        "threshold_provenance": [],
         "applicable_requirements": [
           {
             "requirement_id": "CDU-R-001",
@@ -2203,8 +2267,8 @@
           }
         ],
         "calculations": {
-          "engine_version": "1.5.1-verified",
-          "calculation_provenance": "deterministic-backend-v1.5.1",
+          "engine_version": "1.5.2-verified",
+          "calculation_provenance": "deterministic-backend-v1.5.2",
           "equations": [
             "status == VERIFIED",
             "pressure_test_passed == True",
@@ -2327,8 +2391,8 @@
         "status": "BLOCKED",
         "requirement_revision": "REV-3.0",
         "input_snapshot_hash": "3e47ab7a4c619f2c20678cb36f7df6e5c4554b445b0d4fe8a6a9648306c95beb",
-        "evaluation_timestamp": "2026-12-22T03:10:37.520571Z",
-        "evaluated_at": "2026-12-22T03:10:37.520571Z",
+        "evaluation_timestamp": "2026-12-22T03:20:05.951269Z",
+        "evaluated_at": "2026-12-22T03:20:05.951269Z",
         "inputs": {
           "equipment_id": "MECH-PIP-001",
           "asset_id": "CDU-001",
@@ -2349,6 +2413,7 @@
           ]
         },
         "input_provenance": {},
+        "threshold_provenance": [],
         "applicable_requirements": [
           {
             "requirement_id": "CDU-R-001",
@@ -2364,8 +2429,8 @@
           }
         ],
         "calculations": {
-          "engine_version": "1.5.1-verified",
-          "calculation_provenance": "deterministic-backend-v1.5.1",
+          "engine_version": "1.5.2-verified",
+          "calculation_provenance": "deterministic-backend-v1.5.2",
           "equations": [
             "status == VERIFIED",
             "pressure_test_passed == True",
@@ -2483,8 +2548,8 @@
         "status": "EVALUATED",
         "requirement_revision": "REV-3.0",
         "input_snapshot_hash": "70009e6cd71422c5a5813900fc72b51404ce28bd0196860a6f8012c1d3fb36f4",
-        "evaluation_timestamp": "2026-12-22T03:10:37.520571Z",
-        "evaluated_at": "2026-12-22T03:10:37.520571Z",
+        "evaluation_timestamp": "2026-12-22T03:20:05.951269Z",
+        "evaluated_at": "2026-12-22T03:20:05.951269Z",
         "inputs": {
           "equipment_id": "MECH-HX-001",
           "asset_id": "CDU-001",
@@ -2505,6 +2570,7 @@
           ]
         },
         "input_provenance": {},
+        "threshold_provenance": [],
         "applicable_requirements": [
           {
             "requirement_id": "CDU-R-001",
@@ -2520,8 +2586,8 @@
           }
         ],
         "calculations": {
-          "engine_version": "1.5.1-verified",
-          "calculation_provenance": "deterministic-backend-v1.5.1",
+          "engine_version": "1.5.2-verified",
+          "calculation_provenance": "deterministic-backend-v1.5.2",
           "equations": [
             "status == VERIFIED",
             "pressure_test_passed == True",
@@ -2630,8 +2696,8 @@
         "status": "EVALUATED",
         "requirement_revision": "REV-3.0",
         "input_snapshot_hash": "4eb355004baac5b852cd8f7550bb3e4efc28f1ab82e5da75fe21629cb17798b1",
-        "evaluation_timestamp": "2026-12-22T03:10:37.520571Z",
-        "evaluated_at": "2026-12-22T03:10:37.520571Z",
+        "evaluation_timestamp": "2026-12-22T03:20:05.951269Z",
+        "evaluated_at": "2026-12-22T03:20:05.951269Z",
         "inputs": {
           "equipment_id": "MECH-VLV-001",
           "asset_id": "CDU-001",
@@ -2652,6 +2718,7 @@
           ]
         },
         "input_provenance": {},
+        "threshold_provenance": [],
         "applicable_requirements": [
           {
             "requirement_id": "CDU-R-001",
@@ -2667,8 +2734,8 @@
           }
         ],
         "calculations": {
-          "engine_version": "1.5.1-verified",
-          "calculation_provenance": "deterministic-backend-v1.5.1",
+          "engine_version": "1.5.2-verified",
+          "calculation_provenance": "deterministic-backend-v1.5.2",
           "equations": [
             "status == VERIFIED",
             "pressure_test_passed == True",
@@ -2775,7 +2842,7 @@
   },
   "traceability": {
     "project_id": "DC-001",
-    "evaluated_at": "2026-12-22T03:10:37.520571Z",
+    "evaluated_at": "2026-12-22T03:20:05.951269Z",
     "requirement_count": 6,
     "complete_trace_count": 1,
     "incomplete_trace_count": 5,
@@ -2790,7 +2857,7 @@
         "verification_method": "CALCULATION_AND_TEST",
         "calculation_status": "VERIFIED",
         "commissioning_status": "VERIFIED",
-        "evidence_status": "VERIFIED",
+        "evidence_status": "UNVERIFIED",
         "linked_calculations": [
           "CALC-UPS-R-001"
         ],
@@ -2804,7 +2871,7 @@
             "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "sha256_valid": true,
             "is_complete": true,
-            "trace_status": "VERIFIED"
+            "trace_status": "UNVERIFIED"
           }
         ],
         "duplicate_evidence_ids": [],
@@ -2841,7 +2908,7 @@
             "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
             "sha256_valid": true,
             "is_complete": false,
-            "trace_status": "PENDING_REVIEW"
+            "trace_status": "UNVERIFIED"
           }
         ],
         "duplicate_evidence_ids": [],
@@ -2866,7 +2933,7 @@
         "verification_method": "INSPECTION_ONLY",
         "calculation_status": "NOT_REQUIRED",
         "commissioning_status": "NOT_EXECUTED",
-        "evidence_status": "MISSING",
+        "evidence_status": "MISSING_ARTIFACT",
         "linked_calculations": [],
         "commissioning_tests": [],
         "evidence_ids": [],
@@ -2894,7 +2961,7 @@
         "verification_method": "CALCULATION_AND_TEST",
         "calculation_status": "FAILED",
         "commissioning_status": "FAILED",
-        "evidence_status": "VERIFIED",
+        "evidence_status": "UNVERIFIED",
         "linked_calculations": [
           "CALC-SWG-001"
         ],
@@ -2908,7 +2975,7 @@
             "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
             "sha256_valid": true,
             "is_complete": true,
-            "trace_status": "VERIFIED"
+            "trace_status": "UNVERIFIED"
           }
         ],
         "duplicate_evidence_ids": [],
@@ -2934,7 +3001,7 @@
         "verification_method": "CALCULATION_AND_TEST",
         "calculation_status": "FAILED",
         "commissioning_status": "FAILED",
-        "evidence_status": "VERIFIED",
+        "evidence_status": "UNVERIFIED",
         "linked_calculations": [
           "CALC-CDU-001"
         ],
@@ -2948,7 +3015,7 @@
             "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
             "sha256_valid": true,
             "is_complete": true,
-            "trace_status": "VERIFIED"
+            "trace_status": "UNVERIFIED"
           }
         ],
         "duplicate_evidence_ids": [],
@@ -2984,7 +3051,7 @@
             "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
             "sha256_valid": true,
             "is_complete": true,
-            "trace_status": "REVISION_MISMATCH"
+            "trace_status": "SUPERSEDED"
           },
           {
             "evidence_id": "EVD-RCK-001B",
@@ -2992,7 +3059,7 @@
             "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
             "sha256_valid": true,
             "is_complete": true,
-            "trace_status": "VERIFIED"
+            "trace_status": "UNVERIFIED"
           }
         ],
         "duplicate_evidence_ids": [],
@@ -3017,22 +3084,24 @@
   },
   "dependencies": {
     "project_id": "DC-001",
-    "evaluated_at": "2026-12-22T03:10:37.520571Z",
+    "evaluated_at": "2026-12-22T03:20:05.951269Z",
     "edge_count": 11,
     "active_edge_count": 11,
     "inactive_edge_count": 0,
+    "unknown_edge_count": 0,
     "active_root_cause_count": 5,
     "circular_dependencies": [],
+    "critical_path_blocked_by_cycle": false,
     "shared_dependencies": [
       "G6",
       "RCK-001"
     ],
     "orphaned_nodes": [],
     "critical_path": [
-      "SWG-001",
-      "UPS-001",
-      "L4_FPT",
-      "L5_IST",
+      "MECH-PIP-001",
+      "CDU-001",
+      "RCK-001",
+      "G4",
       "G6"
     ],
     "edges": [
@@ -3044,10 +3113,14 @@
         "target_id": "UPS-001",
         "relationship": "POWER_FEED_N_PLUS_1",
         "activation_condition": "MEASUREMENT:SWG-001:n_plus_1_headroom_pct<15.0",
+        "activation_state": "ACTIVE",
         "active": true,
         "evidence_references": [
           "EVD-SWG-001"
         ],
+        "evidence_statuses": {
+          "EVD-SWG-001": "UNVERIFIED"
+        },
         "evidence_missing": false,
         "severity": "CRITICAL",
         "explanation": "SWG-001 N+1 headroom below 15% constrains full redundant load testing on UPS-001.",
@@ -3066,10 +3139,14 @@
         "target_id": "L4_FPT",
         "relationship": "BLOCKS_TEST_EXIT",
         "activation_condition": "DEFICIENCY_OPEN:UPS-001",
+        "activation_state": "ACTIVE",
         "active": true,
         "evidence_references": [
           "EVD-UPS-002"
         ],
+        "evidence_statuses": {
+          "EVD-UPS-002": "UNVERIFIED"
+        },
         "evidence_missing": false,
         "severity": "CRITICAL",
         "explanation": "Open critical deficiency DEF-001 prevents L4 FPT exit on UPS-001.",
@@ -3088,8 +3165,10 @@
         "target_id": "L5_IST",
         "relationship": "PREREQUISITE_GATE",
         "activation_condition": "ALWAYS_STRUCTURAL",
+        "activation_state": "ACTIVE",
         "active": true,
         "evidence_references": [],
+        "evidence_statuses": {},
         "evidence_missing": false,
         "severity": "CRITICAL",
         "explanation": "L5 Integrated Systems Test requires cleared L4 FPT.",
@@ -3107,8 +3186,10 @@
         "target_id": "G6",
         "relationship": "BLOCKS_HANDOVER",
         "activation_condition": "ALWAYS_STRUCTURAL",
+        "activation_state": "ACTIVE",
         "active": true,
         "evidence_references": [],
+        "evidence_statuses": {},
         "evidence_missing": false,
         "severity": "CRITICAL",
         "explanation": "Operational Handover (G6) is fail-closed until L5 IST completes.",
@@ -3125,10 +3206,14 @@
         "target_id": "CDU-001",
         "relationship": "LOOP_CLEANLINESS_PREREQ",
         "activation_condition": "MECH_FLUSH_NOT_VERIFIED:MECH-PIP-001",
+        "activation_state": "ACTIVE",
         "active": true,
         "evidence_references": [
           "EVD-CDU-001"
         ],
+        "evidence_statuses": {
+          "EVD-CDU-001": "UNVERIFIED"
+        },
         "evidence_missing": false,
         "severity": "CRITICAL",
         "explanation": "Pending pipe flush on MECH-PIP-001 blocks clean commissioning of CDU-001 secondary loop.",
@@ -3147,10 +3232,14 @@
         "target_id": "RCK-001",
         "relationship": "THERMAL_CAPACITY_ENVELOPE",
         "activation_condition": "MEASUREMENT:CDU-001:supply_temp_c>32.0",
+        "activation_state": "ACTIVE",
         "active": true,
         "evidence_references": [
           "EVD-CDU-001"
         ],
+        "evidence_statuses": {
+          "EVD-CDU-001": "UNVERIFIED"
+        },
         "evidence_missing": false,
         "severity": "CRITICAL",
         "explanation": "CDU-001 supply temp above 32.0 degC exposes 120 kW AI racks to thermal throttling.",
@@ -3169,11 +3258,16 @@
         "target_id": "G4",
         "relationship": "BLOCKS_VALIDATION",
         "activation_condition": "ALWAYS_STRUCTURAL",
+        "activation_state": "ACTIVE",
         "active": true,
         "evidence_references": [
           "EVD-RCK-001A",
           "EVD-RCK-001B"
         ],
+        "evidence_statuses": {
+          "EVD-RCK-001A": "SUPERSEDED",
+          "EVD-RCK-001B": "UNVERIFIED"
+        },
         "evidence_missing": false,
         "severity": "CRITICAL",
         "explanation": "Rack readiness blocks G4 Validation Ready while cooling/BOM issues persist.",
@@ -3191,11 +3285,16 @@
         "target_id": "RCK-001",
         "relationship": "QUALITY_HOLD_AND_BOM",
         "activation_condition": "SUPPLIER_HOLD:SUP-003",
+        "activation_state": "ACTIVE",
         "active": true,
         "evidence_references": [
           "EVD-RCK-001A",
           "EVD-RCK-001B"
         ],
+        "evidence_statuses": {
+          "EVD-RCK-001A": "SUPERSEDED",
+          "EVD-RCK-001B": "UNVERIFIED"
+        },
         "evidence_missing": false,
         "severity": "CRITICAL",
         "explanation": "SUP-003 QUALITY_HOLD blocks RCK-001 baseline release.",
@@ -3215,8 +3314,10 @@
         "target_id": "G2",
         "relationship": "BLOCKS_SUPPLIER_GATE",
         "activation_condition": "SUPPLIER_HOLD:SUP-003",
+        "activation_state": "ACTIVE",
         "active": true,
         "evidence_references": [],
+        "evidence_statuses": {},
         "evidence_missing": false,
         "severity": "CRITICAL",
         "explanation": "SUP-003 hold and overdue CAPA fail-close G2 Supplier Ready.",
@@ -3234,8 +3335,10 @@
         "target_id": "G6",
         "relationship": "BLOCKS_HANDOVER",
         "activation_condition": "ALWAYS_STRUCTURAL",
+        "activation_state": "ACTIVE",
         "active": true,
         "evidence_references": [],
+        "evidence_statuses": {},
         "evidence_missing": false,
         "severity": "CRITICAL",
         "explanation": "Unresolved G2 cascades to block G6 Operational Handover.",
@@ -3252,8 +3355,10 @@
         "target_id": "G6",
         "relationship": "BLOCKS_HANDOVER",
         "activation_condition": "ALWAYS_STRUCTURAL",
+        "activation_state": "ACTIVE",
         "active": true,
         "evidence_references": [],
+        "evidence_statuses": {},
         "evidence_missing": false,
         "severity": "CRITICAL",
         "explanation": "Validation failures at G4 cascade to block G6 Operational Handover.",
@@ -3268,6 +3373,7 @@
         "root_id": "SWG-001",
         "domain": "ELECTRICAL",
         "summary": "SWG-001 N+1 headroom below 15% constrains full redundant load testing on UPS-001.",
+        "activation_state": "ACTIVE",
         "active": true,
         "direct_downstream": [
           "UPS-001"
@@ -3292,6 +3398,7 @@
         "root_id": "UPS-001",
         "domain": "COMMISSIONING",
         "summary": "Open critical deficiency DEF-001 prevents L4 FPT exit on UPS-001.",
+        "activation_state": "ACTIVE",
         "active": true,
         "direct_downstream": [
           "L4_FPT"
@@ -3315,6 +3422,7 @@
         "root_id": "MECH-PIP-001",
         "domain": "MECHANICAL",
         "summary": "Pending pipe flush on MECH-PIP-001 blocks clean commissioning of CDU-001 secondary loop.",
+        "activation_state": "ACTIVE",
         "active": true,
         "direct_downstream": [
           "CDU-001"
@@ -3339,6 +3447,7 @@
         "root_id": "CDU-001",
         "domain": "THERMAL",
         "summary": "CDU-001 supply temp above 32.0 degC exposes 120 kW AI racks to thermal throttling.",
+        "activation_state": "ACTIVE",
         "active": true,
         "direct_downstream": [
           "RCK-001"
@@ -3362,6 +3471,7 @@
         "root_id": "SUP-003",
         "domain": "SUPPLIER",
         "summary": "SUP-003 QUALITY_HOLD blocks RCK-001 baseline release.",
+        "activation_state": "ACTIVE",
         "active": true,
         "direct_downstream": [
           "G2",
@@ -3389,21 +3499,25 @@
   },
   "lifecycle_traces": {
     "project_id": "DC-001",
-    "evaluated_at": "2026-12-22T03:10:37.520571Z",
+    "evaluated_at": "2026-12-22T03:20:05.951269Z",
     "trace_count": 2,
     "traces": [
       {
         "trace_id": "TRACE-COOLING-CDU-PIP",
         "title": "CDU-001 / MECH-PIP-001 Cooling & Piping Chain",
         "domains": [
-          "MECHANICAL",
-          "THERMAL",
-          "HARDWARE_NPI"
+          "THERMAL"
+        ],
+        "root_cause_entities": [
+          "CDU-001",
+          "MECH-PIP-001"
         ],
         "current_state": "VERIFICATION_FAILED",
         "current_gate_status": "CRITICAL_BLOCK",
         "blast_radius_count": 13,
         "missing_stage_count": 5,
+        "validation_alerts": [],
+        "valid_lifecycle": true,
         "steps": [
           {
             "step_number": 1,
@@ -3417,6 +3531,9 @@
             "evidence_references": [
               "EVD-CDU-001"
             ],
+            "evidence_statuses": {
+              "EVD-CDU-001": "UNVERIFIED"
+            },
             "previous_state": null,
             "new_state": "DETECTED",
             "responsible_owner": "THERMAL_LEAD",
@@ -3438,6 +3555,9 @@
             "evidence_references": [
               "EVD-CDU-001"
             ],
+            "evidence_statuses": {
+              "EVD-CDU-001": "UNVERIFIED"
+            },
             "previous_state": "DETECTED",
             "new_state": "INVESTIGATING",
             "responsible_owner": "THERMAL_LEAD",
@@ -3459,6 +3579,9 @@
             "evidence_references": [
               "EVD-CDU-001"
             ],
+            "evidence_statuses": {
+              "EVD-CDU-001": "UNVERIFIED"
+            },
             "previous_state": "INVESTIGATING",
             "new_state": "ACTION_ASSIGNED",
             "responsible_owner": "INFRASTRUCTURE_ENGINEER",
@@ -3478,6 +3601,7 @@
             "source_record": null,
             "actor": null,
             "evidence_references": [],
+            "evidence_statuses": {},
             "previous_state": null,
             "new_state": null,
             "responsible_owner": null,
@@ -3494,6 +3618,7 @@
             "source_record": null,
             "actor": null,
             "evidence_references": [],
+            "evidence_statuses": {},
             "previous_state": null,
             "new_state": null,
             "responsible_owner": null,
@@ -3512,6 +3637,9 @@
             "evidence_references": [
               "EVD-CDU-001"
             ],
+            "evidence_statuses": {
+              "EVD-CDU-001": "UNVERIFIED"
+            },
             "previous_state": "ACTION_ASSIGNED",
             "new_state": "VERIFICATION_FAILED",
             "responsible_owner": "COMMISSIONING_LEAD",
@@ -3531,6 +3659,7 @@
             "source_record": null,
             "actor": null,
             "evidence_references": [],
+            "evidence_statuses": {},
             "previous_state": null,
             "new_state": null,
             "responsible_owner": null,
@@ -3547,6 +3676,7 @@
             "source_record": null,
             "actor": null,
             "evidence_references": [],
+            "evidence_statuses": {},
             "previous_state": null,
             "new_state": null,
             "responsible_owner": null,
@@ -3563,6 +3693,7 @@
             "source_record": null,
             "actor": null,
             "evidence_references": [],
+            "evidence_statuses": {},
             "previous_state": null,
             "new_state": null,
             "responsible_owner": null,
@@ -3575,14 +3706,18 @@
         "trace_id": "TRACE-POWER-UPS-SWG",
         "title": "UPS-001 / SWG-001 / DEF-001 Electrical Power Chain",
         "domains": [
-          "ELECTRICAL",
-          "COMMISSIONING",
-          "GOVERNANCE"
+          "ELECTRICAL"
+        ],
+        "root_cause_entities": [
+          "SWG-001",
+          "UPS-001"
         ],
         "current_state": "VERIFICATION_FAILED",
         "current_gate_status": "CRITICAL_BLOCK",
         "blast_radius_count": 13,
         "missing_stage_count": 5,
+        "validation_alerts": [],
+        "valid_lifecycle": true,
         "steps": [
           {
             "step_number": 1,
@@ -3597,6 +3732,10 @@
               "EVD-UPS-002",
               "EVD-SWG-001"
             ],
+            "evidence_statuses": {
+              "EVD-UPS-002": "UNVERIFIED",
+              "EVD-SWG-001": "UNVERIFIED"
+            },
             "previous_state": null,
             "new_state": "DETECTED",
             "responsible_owner": "COMMISSIONING_ENGINEER",
@@ -3619,6 +3758,9 @@
             "evidence_references": [
               "EVD-SWG-001"
             ],
+            "evidence_statuses": {
+              "EVD-SWG-001": "UNVERIFIED"
+            },
             "previous_state": "DETECTED",
             "new_state": "INVESTIGATING",
             "responsible_owner": "ELECTRICAL_PE",
@@ -3640,6 +3782,9 @@
             "evidence_references": [
               "EVD-UPS-002"
             ],
+            "evidence_statuses": {
+              "EVD-UPS-002": "UNVERIFIED"
+            },
             "previous_state": "INVESTIGATING",
             "new_state": "ACTION_ASSIGNED",
             "responsible_owner": "COMMISSIONING_ENGINEER",
@@ -3659,6 +3804,7 @@
             "source_record": null,
             "actor": null,
             "evidence_references": [],
+            "evidence_statuses": {},
             "previous_state": null,
             "new_state": null,
             "responsible_owner": null,
@@ -3675,6 +3821,7 @@
             "source_record": null,
             "actor": null,
             "evidence_references": [],
+            "evidence_statuses": {},
             "previous_state": null,
             "new_state": null,
             "responsible_owner": null,
@@ -3693,6 +3840,9 @@
             "evidence_references": [
               "EVD-UPS-002"
             ],
+            "evidence_statuses": {
+              "EVD-UPS-002": "UNVERIFIED"
+            },
             "previous_state": "ACTION_ASSIGNED",
             "new_state": "VERIFICATION_FAILED",
             "responsible_owner": "COMMISSIONING_LEAD",
@@ -3712,6 +3862,7 @@
             "source_record": null,
             "actor": null,
             "evidence_references": [],
+            "evidence_statuses": {},
             "previous_state": null,
             "new_state": null,
             "responsible_owner": null,
@@ -3728,6 +3879,7 @@
             "source_record": null,
             "actor": null,
             "evidence_references": [],
+            "evidence_statuses": {},
             "previous_state": null,
             "new_state": null,
             "responsible_owner": null,
@@ -3744,6 +3896,7 @@
             "source_record": null,
             "actor": null,
             "evidence_references": [],
+            "evidence_statuses": {},
             "previous_state": null,
             "new_state": null,
             "responsible_owner": null,
@@ -3869,7 +4022,7 @@
     "project_id": "DC-001",
     "orchestrator": "NPI Intelligence Orchestrator",
     "execution_mode": "deterministic-grounded-local",
-    "evaluated_at": "2026-12-22T03:10:37.526095Z",
+    "evaluated_at": "2026-12-22T03:20:05.955476Z",
     "deterministic_gate_status": "CRITICAL_BLOCK",
     "executive_brief": "Program DC-001 is currently CRITICAL_BLOCK (4/4 assets blocked; NPI score 42.5/100). All findings are grounded in deterministic checks and require authenticated human sign-off for any controlled gate progression.",
     "specialist_outputs": [

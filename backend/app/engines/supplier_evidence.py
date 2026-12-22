@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import hashlib
 from datetime import UTC, datetime
+from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain.enums import CommissioningLevel, Severity, SupplierStatus
+from app.domain.evidence_integrity import evaluate_project_evidence_integrity
 from app.schemas.contracts import EvidenceArtifact, ProjectCreate
 
 
@@ -41,6 +43,7 @@ class EvidenceCoverageItem(BaseModel):
     asset_id: str
     required_revision: str
     evidence_ids: list[str]
+    canonical_statuses: dict[str, str] = Field(default_factory=dict)
     status: str  # COVERED | MISSING | INCOMPLETE | CONFLICTING_REVISION
 
 
@@ -71,7 +74,12 @@ class EvidenceIngestRequest(BaseModel):
     calibration_valid_until: datetime | None = None
 
 
-def evaluate_suppliers_and_evidence(project: ProjectCreate) -> SupplierEvidenceSummary:
+def evaluate_suppliers_and_evidence(
+    project: ProjectCreate,
+    artifact_dir: Path | None = None,
+) -> SupplierEvidenceSummary:
+    canon_results = evaluate_project_evidence_integrity(project, artifact_dir=artifact_dir)
+    canon_by_id = {r.evidence_id: r.status for r in canon_results}
     evd_by_supplier: dict[str, list[EvidenceArtifact]] = {}
     evd_by_req: dict[tuple[str, str], list[EvidenceArtifact]] = {}
     for e in project.evidence:
@@ -144,6 +152,7 @@ def evaluate_suppliers_and_evidence(project: ProjectCreate) -> SupplierEvidenceS
                 asset_id=r.asset_id,
                 required_revision=r.required_spec_revision,
                 evidence_ids=[e.evidence_id for e in evds],
+                canonical_statuses={e.evidence_id: canon_by_id.get(e.evidence_id, "UNVERIFIED") for e in evds},
                 status=st,
             )
         )

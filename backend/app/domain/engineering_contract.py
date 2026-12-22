@@ -19,6 +19,10 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.domain.enums import ActionStatus, GateStatus, Severity, VerificationStatus
+from app.domain.evidence_integrity import (
+    CanonicalEvidenceStatus,
+    evaluate_evidence_by_id,
+)
 from app.engines.electrical import (
     CalculationCheckRecord,
     ValidatedElectricalCalcInput,
@@ -27,12 +31,25 @@ from app.engines.electrical import (
 from app.engines.thermal import ValidatedThermalCalcInput, calculate_validated_thermal
 from app.schemas.contracts import EvidenceArtifact, ProjectCreate
 
-ENGINE_VERSION_V1_5 = "1.5.1-verified"
-PROVENANCE_V1_5 = "deterministic-backend-v1.5.1"
+ENGINE_VERSION_V1_5 = "1.5.2-verified"
+PROVENANCE_V1_5 = "deterministic-backend-v1.5.2"
 _SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
 
 InputOrigin = Literal["MEASURED", "SPECIFIED", "DERIVED", "ASSUMED"]
-EvidenceIntegrityState = Literal["VERIFIED", "HASH_MISMATCH", "UNVERIFIED", "INVALID_FORMAT"]
+EvidenceIntegrityState = CanonicalEvidenceStatus
+
+
+class ThresholdProvenance(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    threshold_id: str
+    value: float
+    unit: str
+    source: str
+    revision: str
+    applicable_asset: str
+    approval_status: str
+    effective_date: str
 
 
 class InputProvenance(BaseModel):
@@ -115,7 +132,7 @@ class UnifiedEngineeringAssessment(BaseModel):
     assessment_id: str
     domain: str = Field(..., pattern="^(ELECTRICAL|MECHANICAL|THERMAL)$")
     asset_id: str
-    status: str = "EVALUATED"  # EVALUATED | MISSING_INPUTS | BLOCKED
+    status: str = "EVALUATED"  # EVALUATED | MISSING_INPUTS | UNRESOLVED_CRITERIA | BLOCKED
     requirement_revision: str = "UNSPECIFIED"
     input_snapshot_hash: str = ""
     evaluation_timestamp: datetime | None = None
@@ -123,6 +140,7 @@ class UnifiedEngineeringAssessment(BaseModel):
     # 9 explicit standardized fields:
     inputs: dict[str, Any]
     input_provenance: dict[str, InputProvenance] = Field(default_factory=dict)
+    threshold_provenance: list[ThresholdProvenance] = Field(default_factory=list)
     applicable_requirements: list[ApplicableRequirementRef]
     calculations: CalculationMetadata
     results: dict[str, QuantityValue]
@@ -155,39 +173,24 @@ def compute_input_snapshot_hash(inputs: dict[str, Any]) -> str:
 def verify_evidence_digest(
     evidence: EvidenceArtifact,
     artifact_dir: Path | None = None,
+    *,
+    expected_revision: str | None = None,
 ) -> EvidenceDigestRef:
-    """Verify SHA-256 against actual artifact file on disk if available; otherwise UNVERIFIED."""
-    if not _SHA256_RE.match(evidence.sha256 or ""):
-        return EvidenceDigestRef(
-            evidence_id=evidence.evidence_id,
-            sha256=evidence.sha256,
-            verified=False,
-            integrity_status="INVALID_FORMAT",
-            spec_revision=evidence.spec_revision,
-        )
+    """Delegate strictly to the shared canonical evidence_integrity service."""
+    from app.domain.evidence_integrity import evaluate_evidence_artifact
 
-    if artifact_dir is not None:
-        candidate = artifact_dir / f"{evidence.evidence_id}.bin"
-        if not candidate.exists():
-            candidate = artifact_dir / f"{evidence.evidence_id}.json"
-        if candidate.exists():
-            actual = hashlib.sha256(candidate.read_bytes()).hexdigest()
-            matched = actual == evidence.sha256
-            return EvidenceDigestRef(
-                evidence_id=evidence.evidence_id,
-                sha256=evidence.sha256,
-                verified=matched,
-                integrity_status="VERIFIED" if matched else "HASH_MISMATCH",
-                spec_revision=evidence.spec_revision,
-            )
-
-    # No artifact binary on disk: cannot claim file integrity from regex syntax alone.
+    res = evaluate_evidence_artifact(
+        evidence,
+        evidence.evidence_id,
+        expected_revision=expected_revision,
+        artifact_dir=artifact_dir,
+    )
     return EvidenceDigestRef(
-        evidence_id=evidence.evidence_id,
-        sha256=evidence.sha256,
-        verified=False,
-        integrity_status="UNVERIFIED",
-        spec_revision=evidence.spec_revision,
+        evidence_id=res.evidence_id,
+        sha256=res.registered_sha256,
+        verified=res.verified,
+        integrity_status=res.status,
+        spec_revision=res.spec_revision or "UNKNOWN",
     )
 
 
@@ -196,11 +199,79 @@ def _evd_refs_for_asset(
     asset_id: str,
     artifact_dir: Path | None = None,
 ) -> list[EvidenceDigestRef]:
-    return [
-        verify_evidence_digest(e, artifact_dir)
-        for e in project.evidence
-        if e.asset_id == asset_id
-    ]
+    refs: list[EvidenceDigestRef] = []
+    for e in project.evidence:
+        if e.asset_id == asset_id:
+            r = evaluate_evidence_by_id(project, e.evidence_id, artifact_dir=artifact_dir)
+            refs.append(
+                EvidenceDigestRef(
+                    evidence_id=r.evidence_id,
+                    sha256=r.registered_sha256,
+                    verified=r.verified,
+                    integrity_status=r.status,
+                    spec_revision=r.spec_revision or "UNKNOWN",
+                )
+            )
+    return refs
+
+
+def _thresholds_for_asset(project: ProjectCreate, asset_id: str) -> list[ThresholdProvenance]:
+    out: list[ThresholdProvenance] = []
+    for raw in project.threshold_provenance:
+        if raw.get("applicable_asset") == asset_id:
+            out.append(ThresholdProvenance.model_validate(raw))
+    return out
+
+
+def _unresolved_criteria_assessment(
+    assessment_id: str,
+    domain: str,
+    asset_id: str,
+    eval_time: datetime,
+    req_refs: list[ApplicableRequirementRef],
+    evd_refs: list[EvidenceDigestRef],
+    missing_criteria: list[str],
+    approver_role: str,
+) -> UnifiedEngineeringAssessment:
+    return UnifiedEngineeringAssessment(
+        assessment_id=assessment_id,
+        domain=domain,
+        asset_id=asset_id,
+        status="UNRESOLVED_CRITERIA",
+        requirement_revision=req_refs[0].required_spec_revision if req_refs else "UNSPECIFIED",
+        input_snapshot_hash=compute_input_snapshot_hash({}),
+        evaluation_timestamp=eval_time,
+        evaluated_at=eval_time,
+        inputs={},
+        threshold_provenance=[],
+        applicable_requirements=req_refs,
+        calculations=CalculationMetadata(
+            equations=[],
+            assumptions=["Fail-closed: universal hardcoded thresholds prohibited; traceable threshold_provenance required."],
+        ),
+        results={},
+        validation_checks=[],
+        missing_information=missing_criteria,
+        findings=[
+            AssessmentFinding(
+                finding_code="UNRESOLVED_CRITERIA",
+                severity=Severity.CRITICAL,
+                summary="; ".join(missing_criteria),
+                gate_status=GateStatus.CRITICAL_BLOCK,
+            )
+        ],
+        supporting_evidence=evd_refs,
+        human_approval=HumanApprovalStatus(
+            calculation_mathematically_acceptable=False,
+            requirement_compliant=False,
+            evidence_verified=bool(evd_refs) and all(r.verified for r in evd_refs),
+            engineering_reviewed=False,
+            human_approved=False,
+            engineering_approved=False,
+            required_approver_role=approver_role,
+            rationale="Fail-closed: acceptance threshold provenance missing for this asset.",
+        ),
+    )
 
 
 def _req_refs_for_asset(project: ProjectCreate, asset_id: str) -> list[ApplicableRequirementRef]:
@@ -308,8 +379,26 @@ def build_project_engineering_assessments(
             continue
         req_refs = _req_refs_for_asset(project, asset.asset_id)
         evd_refs = _evd_refs_for_asset(project, asset.asset_id, artifact_dir)
+        thr_refs = _thresholds_for_asset(project, asset.asset_id)
         raw = eng_inputs.get(asset.asset_id)
         approver_role = "ELECTRICAL_PE" if asset.domain.value == "ELECTRICAL" else "COMMISSIONING_LEAD"
+
+        if not thr_refs:
+            assessments.append(
+                _unresolved_criteria_assessment(
+                    assessment_id=f"UEA-{asset.asset_id}",
+                    domain=asset.domain.value,
+                    asset_id=asset.asset_id,
+                    eval_time=eval_time,
+                    req_refs=req_refs,
+                    evd_refs=evd_refs,
+                    missing_criteria=[
+                        f"No traceable threshold_provenance records registered for {asset.asset_id}."
+                    ],
+                    approver_role=approver_role,
+                )
+            )
+            continue
 
         if not isinstance(raw, dict):
             assessments.append(
@@ -444,6 +533,7 @@ def build_project_engineering_assessments(
                     evaluated_at=eval_time,
                     inputs=inp_dump,
                     input_provenance=prov,
+                    threshold_provenance=thr_refs,
                     applicable_requirements=req_refs,
                     calculations=CalculationMetadata(
                         equations=[c.equation for c in checks],
@@ -549,6 +639,7 @@ def build_project_engineering_assessments(
                     evaluated_at=eval_time,
                     inputs=inp_dump_t,
                     input_provenance=prov,
+                    threshold_provenance=thr_refs,
                     applicable_requirements=req_refs,
                     calculations=CalculationMetadata(
                         equations=[c.equation for c in t_checks],
@@ -589,7 +680,6 @@ def build_project_engineering_assessments(
     # Mechanical equipment registry
     if project.mechanical_equipment:
         mech = evaluate_mechanical_systems(project, eval_time)
-        evd_map = {e.evidence_id: e for e in project.evidence}
         for m in mech.equipment:
             raw_rec = next(
                 (r for r in project.mechanical_equipment if r.get("equipment_id") == m.equipment_id),
@@ -655,18 +745,18 @@ def build_project_engineering_assessments(
                         notes="Pump bearing baseline vibration check.",
                     )
                 )
-            m_evd = [
-                verify_evidence_digest(evd_map[eid], artifact_dir)
-                if eid in evd_map
-                else EvidenceDigestRef(
-                    evidence_id=eid,
-                    sha256="",
-                    verified=False,
-                    integrity_status="UNVERIFIED",
-                    spec_revision="MISSING",
+            m_evd: list[EvidenceDigestRef] = []
+            for eid in raw_rec.get("evidence_ids", []):
+                er = evaluate_evidence_by_id(project, eid, artifact_dir=artifact_dir)
+                m_evd.append(
+                    EvidenceDigestRef(
+                        evidence_id=er.evidence_id,
+                        sha256=er.registered_sha256,
+                        verified=er.verified,
+                        integrity_status=er.status,
+                        spec_revision=er.spec_revision or "MISSING",
+                    )
                 )
-                for eid in raw_rec.get("evidence_ids", [])
-            ]
             m_math_ok = all(c.passed for c in m_checks)
             req_refs = _req_refs_for_asset(project, m.asset_id)
             m_missing = [r for r in m.blocking_reasons if "PENDING" in r or "missing" in r.lower()]

@@ -534,38 +534,62 @@
   "calculation_executions": [
     {
       "calculation_id": "CALC-UPS-R-001",
+      "calculation_execution_id": "CALC-UPS-R-001",
       "asset_id": "UPS-001",
       "requirement_ids": ["UPS-R-001"],
-      "engine_version": "1.5.1-verified",
+      "requirement_revision": "REV-2.1",
+      "engine_version": "1.5.2-verified",
+      "input_snapshot_hash": "1111111111111111111111111111111111111111111111111111111111111111",
+      "calculation_provenance": "deterministic-backend-v1.5.2",
+      "supporting_evidence": ["EVD-UPS-001"],
       "assessment_id": "UEA-UPS-001",
       "status": "VERIFIED",
+      "execution_status": "VERIFIED",
       "executed_at": "2026-12-10T14:20:00Z"
     },
     {
       "calculation_id": "CALC-UPS-R-002",
+      "calculation_execution_id": "CALC-UPS-R-002",
       "asset_id": "UPS-001",
       "requirement_ids": ["UPS-R-002"],
-      "engine_version": "1.5.1-verified",
+      "requirement_revision": "REV-2.1",
+      "engine_version": "1.5.2-verified",
+      "input_snapshot_hash": "2222222222222222222222222222222222222222222222222222222222222222",
+      "calculation_provenance": "deterministic-backend-v1.5.2",
+      "supporting_evidence": ["EVD-UPS-002"],
       "assessment_id": "UEA-UPS-001",
       "status": "FAILED",
+      "execution_status": "FAILED",
       "executed_at": "2026-12-19T18:00:00Z"
     },
     {
       "calculation_id": "CALC-SWG-001",
+      "calculation_execution_id": "CALC-SWG-001",
       "asset_id": "SWG-001",
       "requirement_ids": ["SWG-R-001"],
-      "engine_version": "1.5.1-verified",
+      "requirement_revision": "REV-1.4",
+      "engine_version": "1.5.2-verified",
+      "input_snapshot_hash": "3333333333333333333333333333333333333333333333333333333333333333",
+      "calculation_provenance": "deterministic-backend-v1.5.2",
+      "supporting_evidence": ["EVD-SWG-001"],
       "assessment_id": "UEA-SWG-001",
       "status": "FAILED",
+      "execution_status": "FAILED",
       "executed_at": "2026-12-19T18:05:00Z"
     },
     {
       "calculation_id": "CALC-CDU-001",
+      "calculation_execution_id": "CALC-CDU-001",
       "asset_id": "CDU-001",
       "requirement_ids": ["CDU-R-001"],
-      "engine_version": "1.5.1-verified",
+      "requirement_revision": "REV-3.0",
+      "engine_version": "1.5.2-verified",
+      "input_snapshot_hash": "4444444444444444444444444444444444444444444444444444444444444444",
+      "calculation_provenance": "deterministic-backend-v1.5.2",
+      "supporting_evidence": ["EVD-CDU-001"],
       "assessment_id": "UEA-CDU-001",
       "status": "FAILED",
+      "execution_status": "FAILED",
       "executed_at": "2026-12-19T18:10:00Z"
     }
   ],
@@ -768,6 +792,7 @@
       "event_id": "EVT-COOL-001",
       "trace_id": "TRACE-COOLING-CDU-PIP",
       "trace_title": "CDU-001 / MECH-PIP-001 Cooling & Piping Chain",
+      "root_cause_entities": ["MECH-PIP-001", "CDU-001"],
       "event_type": "ISSUE_DETECTED",
       "timestamp": "2026-12-19T13:55:00Z",
       "source_record": "EVD-CDU-001",
@@ -824,6 +849,7 @@
       "event_id": "EVT-PWR-001",
       "trace_id": "TRACE-POWER-UPS-SWG",
       "trace_title": "UPS-001 / SWG-001 / DEF-001 Electrical Power Chain",
+      "root_cause_entities": ["SWG-001", "UPS-001"],
       "event_type": "ISSUE_DETECTED",
       "timestamp": "2026-12-18T18:05:00Z",
       "source_record": "DEF-001",
@@ -875,6 +901,68 @@
       "new_state": "VERIFICATION_FAILED",
       "responsible_owner": "COMMISSIONING_LEAD",
       "summary": "L4 FPT verification incomplete and blocked by open DEF-001."
+    }
+  ],
+  "threshold_provenance": [
+    {
+      "threshold_id": "THR-ELEC-HEADROOM",
+      "value": 15.0,
+      "unit": "%",
+      "source": "SYNTHETIC_DC001_SPEC:SWG-R-001",
+      "revision": "REV-1.4",
+      "applicable_asset": "SWG-001",
+      "approval_status": "SYNTHETIC_DEMO",
+      "effective_date": "2026-12-01"
+    },
+    {
+      "threshold_id": "THR-ELEC-HEADROOM-UPS",
+      "value": 15.0,
+      "unit": "%",
+      "source": "SYNTHETIC_DC001_SPEC:UPS-R-001",
+      "revision": "REV-2.1",
+      "applicable_asset": "UPS-001",
+      "approval_status": "SYNTHETIC_DEMO",
+      "effective_date": "2026-12-01"
+    },
+    {
+      "threshold_id": "THR-THERM-SUPPLY-MAX",
+      "value": 32.0,
+      "unit": "degC",
+      "source": "SYNTHETIC_DC001_SPEC:CDU-R-001 (ASHRAE W32 label)",
+      "revision": "REV-3.0",
+      "applicable_asset": "CDU-001",
+      "approval_status": "SYNTHETIC_DEMO",
+      "effective_date": "2026-12-01"
+    },
+    {
+      "threshold_id": "THR-THERM-CAPACITY-MARGIN",
+      "value": 15.0,
+      "unit": "%",
+      "source": "SYNTHETIC_DC001_SPEC:CDU-R-001",
+      "revision": "REV-3.0",
+      "applicable_asset": "CDU-001",
+      "approval_status": "SYNTHETIC_DEMO",
+      "effective_date": "2026-12-01"
+    },
+    {
+      "threshold_id": "THR-PUMP-NPSH-MARGIN",
+      "value": 0.5,
+      "unit": "m",
+      "source": "INDUSTRY_PRACTICE_SYNTHETIC_DEMO",
+      "revision": "REV-3.0",
+      "applicable_asset": "MECH-PMP-001",
+      "approval_status": "SYNTHETIC_DEMO",
+      "effective_date": "2026-12-01"
+    },
+    {
+      "threshold_id": "THR-PUMP-BEP-BAND",
+      "value": 1400.0,
+      "unit": "L/min",
+      "source": "SYNTHETIC_DEMO_PUMP_ENVELOPE",
+      "revision": "REV-3.0",
+      "applicable_asset": "MECH-PMP-001",
+      "approval_status": "SYNTHETIC_DEMO",
+      "effective_date": "2026-12-01"
     }
   ]
 }

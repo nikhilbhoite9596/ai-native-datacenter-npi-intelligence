@@ -64,7 +64,7 @@ def test_v15_unified_engineering_assessments_endpoint() -> None:
     }
     for item in data["assessments"]:
         assert required_nine.issubset(item.keys())
-        assert item["calculations"]["engine_version"] == "1.5.1-verified"
+        assert item["calculations"]["engine_version"] == "1.5.2-verified"
         assert item["human_approval"]["engineering_approved"] is False
         assert item["human_approval"]["human_approved"] is False
         assert item["human_approval"]["advisory_only"] is True
@@ -185,8 +185,8 @@ def test_v15_lifecycle_trace_endpoint_seven_steps() -> None:
 def test_v15_canonical_lf_manifest_hash_mode() -> None:
     repo_root = Path(__file__).resolve().parents[2]
     manifest = json.loads((repo_root / "docs" / "release_manifest.json").read_text(encoding="utf-8"))
-    assert manifest["version"] == "1.5.1"
-    assert manifest["engine_version"] == "1.5.1-verified"
+    assert manifest["version"] == "1.5.2"
+    assert manifest["engine_version"] == "1.5.2-verified"
     assert manifest.get("hash_mode") == "canonical-lf"
     for rel, meta in manifest["files"].items():
         canon = (repo_root / rel).read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")

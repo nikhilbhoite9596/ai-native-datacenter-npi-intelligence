@@ -200,6 +200,8 @@ class ProjectCreate(BaseModel):
     dependency_rules: list[dict[str, Any]] = Field(default_factory=list)
     lifecycle_events: list[dict[str, Any]] = Field(default_factory=list)
     verification_rules: dict[str, Any] = Field(default_factory=dict)
+    # v1.5.2 traceable threshold provenance records (backward-compatible default)
+    threshold_provenance: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class ProjectSummary(BaseModel):

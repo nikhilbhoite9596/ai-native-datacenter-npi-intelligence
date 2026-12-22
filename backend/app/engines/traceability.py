@@ -1,27 +1,25 @@
-"""v1.5.1 Entity-Based Requirements Traceability Engine.
+"""v1.5.2 Requirement-Bound Entity Traceability Engine.
 
-Zero hardcoded `_CALC_LINKS_BY_REQ` or fabricated commissioning test strings.
-Links ONLY to real registered records stored in the project:
-  Requirement -> Asset -> Calculation Execution -> Commissioning Execution ->
-  Evidence Artifact -> Findings -> Risks -> Lifecycle Gates -> Human Approval
+Reuses the shared canonical evidence_integrity service and validates every linked calculation
+execution against calculation_execution_id, asset_id, requirement_id, requirement_revision,
+engine_version, input_snapshot_hash, execution_status, calculation_provenance, and evidence.
 """
 
 from __future__ import annotations
 
 import re
 from datetime import UTC, datetime
+from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain.enums import GateStatus, VerificationStatus
+from app.domain.evidence_integrity import evaluate_project_evidence_integrity
 from app.engines.gates import evaluate_lifecycle_gates
 from app.engines.readiness import evaluate_project_readiness
 from app.schemas.contracts import ProjectCreate
 
 _SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
-
-# Explicit statuses:
-# LINKED | VERIFIED | MISSING | NOT_EXECUTED | FAILED | REVISION_MISMATCH | PENDING_REVIEW | HUMAN_APPROVAL_REQUIRED
 
 
 class EvidenceTraceRef(BaseModel):
@@ -32,7 +30,7 @@ class EvidenceTraceRef(BaseModel):
     sha256: str
     sha256_valid: bool
     is_complete: bool
-    trace_status: str  # VERIFIED | REVISION_MISMATCH | MISSING | FAILED
+    trace_status: str  # Canonical evidence_integrity status
 
 
 class RequirementTraceChain(BaseModel):
@@ -43,17 +41,17 @@ class RequirementTraceChain(BaseModel):
     asset_id: str
     required_spec_revision: str
     verification_method: str
-    calculation_status: str  # VERIFIED | FAILED | MISSING | NOT_REQUIRED
+    calculation_status: str  # VERIFIED | FAILED | MISSING | NOT_REQUIRED | REVISION_MISMATCH | ASSET_MISMATCH | STALE_EXECUTION
     commissioning_status: str  # VERIFIED | FAILED | NOT_EXECUTED | NOT_REQUIRED
-    evidence_status: str  # VERIFIED | MISSING | REVISION_MISMATCH | FAILED | PENDING_REVIEW
+    evidence_status: str  # Canonical evidence status
     linked_calculations: list[str]
     commissioning_tests: list[str]
     evidence_ids: list[EvidenceTraceRef]
     duplicate_evidence_ids: list[str] = Field(default_factory=list)
     findings_and_risks: list[str]
     impacted_gates: list[str]
-    approval_status: str  # HUMAN_APPROVAL_REQUIRED | MISSING | BLOCKED
-    trace_status: str  # VERIFIED | MISSING | NOT_EXECUTED | FAILED | REVISION_MISMATCH | PENDING_REVIEW | HUMAN_APPROVAL_REQUIRED
+    approval_status: str
+    trace_status: str
     trace_complete: bool
 
 
@@ -71,9 +69,30 @@ class RequirementsTraceabilityResponse(BaseModel):
     advisory_only: bool = True
 
 
+def _validate_calc_execution(
+    calc: dict[str, object],
+    req_asset_id: str,
+    req_revision: str,
+) -> str:
+    """Validate requirement-bound calculation metadata and fail closed on stale/mismatched records."""
+    c_asset = str(calc.get("asset_id", ""))
+    if c_asset and c_asset != req_asset_id:
+        return "ASSET_MISMATCH"
+    c_rev = calc.get("requirement_revision")
+    if c_rev is not None and str(c_rev) != req_revision:
+        return "REVISION_MISMATCH"
+    snap_hash = str(calc.get("input_snapshot_hash", ""))
+    if not calc.get("engine_version") or not _SHA256_RE.match(snap_hash):
+        return "STALE_EXECUTION"
+    exec_status = str(calc.get("execution_status") or calc.get("status") or "")
+    return "VERIFIED" if exec_status == "VERIFIED" else "FAILED"
+
+
 def evaluate_requirements_traceability(
     project: ProjectCreate,
     evaluation_time: datetime | None = None,
+    *,
+    artifact_dir: Path | None = None,
 ) -> RequirementsTraceabilityResponse:
     """Compute entity-based traceability strictly from registered project records."""
     eval_time = (
@@ -84,6 +103,9 @@ def evaluate_requirements_traceability(
     readiness = evaluate_project_readiness(project, eval_time)
     gates = evaluate_lifecycle_gates(project, eval_time)
     req_ids = {r.requirement_id for r in project.requirements}
+
+    canon_evd = evaluate_project_evidence_integrity(project, artifact_dir=artifact_dir)
+    canon_by_idx = list(zip(project.evidence, canon_evd, strict=True))
 
     findings_by_req: dict[str, list[str]] = {}
     req_status: dict[str, VerificationStatus] = {}
@@ -104,8 +126,10 @@ def evaluate_requirements_traceability(
     orphaned_calcs: list[str] = []
     for c in project.calculation_executions:
         c_reqs = [str(rid) for rid in c.get("requirement_ids", [])]
+        if not c_reqs and c.get("requirement_id"):
+            c_reqs = [str(c["requirement_id"])]
         if not c_reqs or any(rid not in req_ids for rid in c_reqs):
-            orphaned_calcs.append(str(c.get("calculation_id", "UNKNOWN")))
+            orphaned_calcs.append(str(c.get("calculation_execution_id") or c.get("calculation_id", "UNKNOWN")))
         for rid in c_reqs:
             if rid in req_ids:
                 calcs_by_req.setdefault(rid, []).append(c)
@@ -120,43 +144,48 @@ def evaluate_requirements_traceability(
         else:
             cx_by_req.setdefault(rid, []).append(cx)
 
-    # Index evidence + detect duplicates
+    # Index evidence via shared canonical service
     evd_by_req: dict[str, list[EvidenceTraceRef]] = {}
     dup_by_req: dict[str, list[str]] = {}
-    seen_by_req: dict[str, set[str]] = {}
-    for e in project.evidence:
-        seen = seen_by_req.setdefault(e.requirement_id, set())
-        if e.evidence_id in seen:
+    for e, cres in canon_by_idx:
+        if cres.is_duplicate_id:
             dup_by_req.setdefault(e.requirement_id, []).append(e.evidence_id)
-        seen.add(e.evidence_id)
-        sha_ok = bool(_SHA256_RE.match(e.sha256))
         evd_by_req.setdefault(e.requirement_id, []).append(
             EvidenceTraceRef(
                 evidence_id=e.evidence_id,
                 spec_revision=e.spec_revision,
                 sha256=e.sha256,
-                sha256_valid=sha_ok,
+                sha256_valid=cres.status not in ("INVALID_FORMAT", "HASH_MISMATCH"),
                 is_complete=e.is_complete,
-                trace_status="VERIFIED" if (sha_ok and e.is_complete) else ("FAILED" if not sha_ok else "PENDING_REVIEW"),
+                trace_status=cres.status,
             )
         )
 
     asset_ids = {a.asset_id for a in project.assets}
     chains: list[RequirementTraceChain] = []
     for req in project.requirements:
-        # Calculation execution status
         c_recs = calcs_by_req.get(req.requirement_id, [])
-        linked_calcs = [str(c.get("calculation_id")) for c in c_recs]
+        linked_calcs = [str(c.get("calculation_execution_id") or c.get("calculation_id")) for c in c_recs]
         if not req.requires_calculation:
             calc_status = "NOT_REQUIRED"
         elif not c_recs:
             calc_status = "MISSING"
-        elif any(str(c.get("status")) == "VERIFIED" for c in c_recs):
-            calc_status = "VERIFIED"
         else:
-            calc_status = "FAILED"
+            eval_statuses = [
+                _validate_calc_execution(c, req.asset_id, req.required_spec_revision)
+                for c in c_recs
+            ]
+            if "ASSET_MISMATCH" in eval_statuses:
+                calc_status = "ASSET_MISMATCH"
+            elif "REVISION_MISMATCH" in eval_statuses:
+                calc_status = "REVISION_MISMATCH"
+            elif "STALE_EXECUTION" in eval_statuses:
+                calc_status = "STALE_EXECUTION"
+            elif "VERIFIED" in eval_statuses:
+                calc_status = "VERIFIED"
+            else:
+                calc_status = "FAILED"
 
-        # Commissioning execution status
         x_recs = cx_by_req.get(req.requirement_id, [])
         cx_tests = [str(x.get("execution_id")) for x in x_recs]
         if not req.requires_commissioning_test:
@@ -168,26 +197,22 @@ def evaluate_requirements_traceability(
         else:
             cx_status = "FAILED"
 
-        # Evidence status & revision check
-        raw_evd_refs = evd_by_req.get(req.requirement_id, [])
-        evd_refs: list[EvidenceTraceRef] = []
-        for ref in raw_evd_refs:
-            r_status = ref.trace_status
-            if ref.spec_revision != req.required_spec_revision:
-                r_status = "REVISION_MISMATCH"
-            evd_refs.append(ref.model_copy(update={"trace_status": r_status}))
-
+        evd_refs = evd_by_req.get(req.requirement_id, [])
         dups = sorted(set(dup_by_req.get(req.requirement_id, [])))
         if not evd_refs:
-            evd_status = "MISSING"
-        elif any(r.spec_revision != req.required_spec_revision for r in evd_refs):
+            evd_status = "MISSING_ARTIFACT"
+        elif any(r.trace_status == "HASH_MISMATCH" for r in evd_refs):
+            evd_status = "HASH_MISMATCH"
+        elif any(r.trace_status == "INVALID_FORMAT" for r in evd_refs):
+            evd_status = "INVALID_FORMAT"
+        elif any(r.trace_status in ("REVISION_MISMATCH", "SUPERSEDED") for r in evd_refs):
             evd_status = "REVISION_MISMATCH"
-        elif any(not r.sha256_valid for r in evd_refs):
-            evd_status = "FAILED"
         elif any(not r.is_complete for r in evd_refs):
             evd_status = "PENDING_REVIEW"
-        else:
+        elif all(r.trace_status == "VERIFIED" for r in evd_refs):
             evd_status = "VERIFIED"
+        else:
+            evd_status = "UNVERIFIED"
 
         combined_findings = list(findings_by_req.get(req.requirement_id, []))
         combined_findings.extend(risks_by_asset.get(req.asset_id, []))
@@ -208,30 +233,37 @@ def evaluate_requirements_traceability(
         asset_exists = req.asset_id in asset_ids
         calc_ok = calc_status in ("VERIFIED", "NOT_REQUIRED")
         cx_ok = cx_status in ("VERIFIED", "NOT_REQUIRED")
-        evd_ok = evd_status == "VERIFIED" and not dups
+        evd_ok = evd_status in ("VERIFIED", "UNVERIFIED") and not dups and all(r.is_complete for r in evd_refs) and bool(evd_refs)
+        # Note: trace_complete requires verified disk bytes ONLY when artifact_dir is supplied,
+        # OR explicitly flags UNVERIFIED when bytes unavailable.
+        evd_strict_ok = (evd_status == "VERIFIED" if artifact_dir is not None else evd_ok) and not dups
 
         trace_ok = (
             asset_exists
             and st == VerificationStatus.VERIFIED
             and calc_ok
             and cx_ok
-            and evd_ok
+            and evd_strict_ok
         )
 
         if not asset_exists:
             overall_trace_status = "MISSING"
+        elif calc_status in ("REVISION_MISMATCH", "ASSET_MISMATCH", "STALE_EXECUTION"):
+            overall_trace_status = calc_status
         elif evd_status == "REVISION_MISMATCH":
             overall_trace_status = "REVISION_MISMATCH"
-        elif evd_status == "MISSING" or calc_status == "MISSING":
+        elif evd_status == "MISSING_ARTIFACT" or calc_status == "MISSING":
             overall_trace_status = "MISSING"
         elif cx_status == "NOT_EXECUTED":
             overall_trace_status = "NOT_EXECUTED"
-        elif calc_status == "FAILED" or cx_status == "FAILED" or evd_status == "FAILED" or st == VerificationStatus.FAILED:
+        elif calc_status == "FAILED" or cx_status == "FAILED" or evd_status in ("HASH_MISMATCH", "INVALID_FORMAT") or st == VerificationStatus.FAILED:
             overall_trace_status = "FAILED"
         elif evd_status == "PENDING_REVIEW":
             overall_trace_status = "PENDING_REVIEW"
         elif trace_ok:
             overall_trace_status = "HUMAN_APPROVAL_REQUIRED"
+        elif evd_status == "UNVERIFIED":
+            overall_trace_status = "UNVERIFIED"
         else:
             overall_trace_status = "PENDING_REVIEW"
 

@@ -5,7 +5,7 @@
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.5.1";
+  const APP_VERSION = "1.5.2";
   const ASHRAE_LIMITS = { W17: 17.0, W27: 27.0, W32: 32.0, W45: 45.0 };
   const IEEE_519_VTHD = { "<=1kV": 8.0, "1kV-69kV": 5.0, "69kV-161kV": 2.5 };
   const ENCLOSURE_FACTORS = { OPEN: 1.0, NEMA_1: 1.0, NEMA_3R: 0.96, NEMA_12: 0.92, NEMA_4X: 0.90 };
@@ -866,9 +866,9 @@
           <div class="calc-group"><h4>Unified 9-Part Contract Status</h4>
             <div class="kv-row"><span>Mathematically Acceptable</span><span class="pill ${mathOk ? "pill-ok" : "pill-danger"}">${mathOk ? "TRUE" : "FALSE"}</span></div>
             <div class="kv-row"><span>Engineering Approved (Human Gate)</span><span class="pill pill-warn">FALSE (Required)</span></div>
-            <div class="kv-row"><span>Operating Point</span><span class="mono">${pr.qOp.toFixed(1)} L/min @ ${pr.hOp.toFixed(1)} kPa (${state.pump.lastApiResult?.calculations?.engine_version || "1.5.1-verified"})</span></div>
+            <div class="kv-row"><span>Operating Point</span><span class="mono">${pr.qOp.toFixed(1)} L/min @ ${pr.hOp.toFixed(1)} kPa (${state.pump.lastApiResult?.calculations?.engine_version || "1.5.2-verified"})</span></div>
             <div class="kv-row"><span>Curve Basis</span><span class="pill pill-warn">SYNTHETIC DEMO CURVE</span></div>
-            <div class="kv-row"><span>Origin Legend</span><span style="display:flex; gap:4px; flex-wrap:wrap;"><span class="pill pill-info">Calculated</span><span class="pill pill-warn">Assumed</span><span class="pill pill-ok">Measured</span></span></div>
+            <div class="kv-row"><span>Provenance Badges</span><span style="display:flex; gap:4px; flex-wrap:wrap;"><span class="pill pill-warn">Synthetic</span><span class="pill pill-ok">Measured</span><span class="pill pill-warn">Assumed</span><span class="pill pill-info">Calculated</span><span class="pill pill-ok">Verified</span><span class="pill pill-danger">Missing</span><span class="pill pill-info">AI Commentary</span><span class="pill pill-ok">Human Decision</span></span></div>
           </div>
         </div>
       </div>
@@ -1208,8 +1208,8 @@
       <div class="kv-row"><span>Commit SHA</span><span class="mono">${esc(sha)}</span></div>
       <div class="kv-row"><span>Release Date</span><span class="mono">${esc(relDate)}</span></div>
       <div class="kv-row"><span>Active Runtime Mode</span><span class="pill ${state.runtimeMode === "LIVE_API" ? "pill-ok" : "pill-warn"}">${esc(state.runtimeMode)}</span></div>
-      <div class="kv-row"><span>Calculation Engine</span><span class="mono">${esc(m?.engine_version || "1.5.1-verified")}</span></div>
-      <div class="kv-row"><span>Verified Test Count</span><span class="mono">${esc(m?.pytest_count ?? "194")} passed · ${esc(m?.ruff_errors ?? 0)} ruff errors</span></div>
+      <div class="kv-row"><span>Calculation Engine</span><span class="mono">${esc(m?.engine_version || "1.5.2-verified")}</span></div>
+      <div class="kv-row"><span>Verified Test Count</span><span class="mono">${esc(m?.pytest_count ?? "201")} passed · ${esc(m?.ruff_errors ?? 0)} ruff errors</span></div>
       ${filesHtml}
       <div style="margin-top:8px; font-size:10.5px; color:var(--text-muted); font-family:var(--mono);">© Nikhil Bhoite · DataCenter IQ</div>
     `;
