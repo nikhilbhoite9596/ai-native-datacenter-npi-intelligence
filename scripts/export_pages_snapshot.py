@@ -32,6 +32,7 @@ from app.engines.npi import (  # noqa: E402
 )
 from app.engines.readiness import evaluate_project_readiness  # noqa: E402
 from app.engines.supplier_evidence import evaluate_suppliers_and_evidence  # noqa: E402
+from app.domain.enums import ActionStatus, SupplierStatus  # noqa: E402
 from app.schemas.contracts import CommissioningLevel, EvidenceArtifact, ProjectCreate  # noqa: E402
 
 SEED_PATH = ROOT / "data" / "synthetic" / "dc001" / "dc001_seed.json"
@@ -78,6 +79,53 @@ def build_snapshot() -> dict[str, object]:
     )
     ai_injection_preview = run_orchestrated_analysis(injected_project)
 
+    # Real backend evaluation of the 4 remediation toggles applied to DC-001.
+    remediated = copy.deepcopy(project)
+    # 1) UPS-001: upload EVD-UPS-003 IR thermography, complete EVD-UPS-002, close DEF-001
+    remediated.evidence.append(
+        EvidenceArtifact(
+            evidence_id="EVD-UPS-003",
+            title="UPS-001 Signed IR Thermography & Busbar Torque Dossier",
+            asset_id="UPS-001",
+            requirement_id="UPS-R-003",
+            cx_level=CommissioningLevel.L3_PRE_FUNC,
+            spec_revision="REV-2.1",
+            supplier_id="SUP-001",
+            sha256="2" * 64,
+            submitted_at=eval_time,
+            is_complete=True,
+        )
+    )
+    for evd in remediated.evidence:
+        if evd.evidence_id == "EVD-UPS-002":
+            evd.is_complete = True
+    for d in remediated.deficiencies:
+        if d.deficiency_id == "DEF-001":
+            d.status = ActionStatus.CLOSED
+    # 2) SWG-001: rebalance feeder load to 18.5% N+1 headroom
+    for evd in remediated.evidence:
+        if evd.evidence_id == "EVD-SWG-001":
+            for m in evd.measurements:
+                if m.parameter == "n_plus_1_headroom_pct":
+                    m.value = 18.5
+    # 3) CDU-001: tune valve curve to 27.5 degC
+    for evd in remediated.evidence:
+        if evd.evidence_id == "EVD-CDU-001":
+            for m in evd.measurements:
+                if m.parameter == "supply_temp_c":
+                    m.value = 27.5
+    # 4) RCK-001: supersede REV-1.0, freeze BOM at REV-1.2, clear SUP-003 hold
+    remediated.evidence = [e for e in remediated.evidence if e.evidence_id != "EVD-RCK-001A"]
+    for sup in remediated.suppliers:
+        if sup.supplier_id == "SUP-003":
+            sup.qualification_status = SupplierStatus.QUALIFIED
+            sup.open_ncr_count = 0
+            sup.quality_score = 95.0
+    for rsk in remediated.risks:
+        rsk.status = "MITIGATED"
+    remediated_npi = evaluate_npi_readiness(remediated, eval_time)
+    remediated_readiness = evaluate_project_readiness(remediated, eval_time)
+
     risks_sorted = sorted(project.risks, key=lambda r: r.exposure_score, reverse=True)
 
     return {
@@ -95,6 +143,8 @@ def build_snapshot() -> dict[str, object]:
             "evidence_count": len(project.evidence),
             "risk_count": len(project.risks),
             "assets": [a.model_dump(mode="json") for a in project.assets],
+            "requirements": [r.model_dump(mode="json") for r in project.requirements],
+            "evidence": [e.model_dump(mode="json") for e in project.evidence],
             "risks": [
                 {**r.model_dump(mode="json"), "exposure_score": r.exposure_score}
                 for r in risks_sorted
@@ -116,6 +166,13 @@ def build_snapshot() -> dict[str, object]:
             ),
             "deterministic_gate_status": ai_injection_preview.deterministic_gate_status.value,
             "critic_review": ai_injection_preview.critic_review.model_dump(mode="json"),
+        },
+        "remediation_model": {
+            "overall_npi_score_after_all": remediated_npi.overall_npi_score,
+            "overall_gate_after_all": remediated_readiness.overall_gate_status.value,
+            "asset_scores_after": {
+                a.asset_id: a.model_dump(mode="json") for a in remediated_npi.asset_scores
+            },
         },
     }
 

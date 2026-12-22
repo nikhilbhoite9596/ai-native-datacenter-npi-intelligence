@@ -1,6 +1,6 @@
 {
   "schema_version": "1.1",
-  "generated_at": "2026-12-22T01:11:33.859044+00:00",
+  "generated_at": "2026-12-22T01:23:56.733670+00:00",
   "project": {
     "project_id": "DC-001",
     "name": "Project DC-001: Hyperscale AI Facility Readiness (Synthetic)",
@@ -58,6 +58,256 @@
         "target_cx_level": "L3_PRE_FUNC"
       }
     ],
+    "requirements": [
+      {
+        "requirement_id": "UPS-R-001",
+        "asset_id": "UPS-001",
+        "domain": "ELECTRICAL",
+        "title": "L1 FAT 100% Rated Load Efficiency & Voltage THD",
+        "cx_level": "L1_FAT",
+        "required_spec_revision": "REV-2.1",
+        "mandatory": true,
+        "applicable": true,
+        "requires_calibration": true,
+        "acceptance_limits": {
+          "efficiency_pct": {
+            "min_value": 95.5,
+            "max_value": 100.0,
+            "expected_unit": "%"
+          },
+          "thd_voltage_pct": {
+            "min_value": 0.0,
+            "max_value": 3.0,
+            "expected_unit": "%"
+          }
+        }
+      },
+      {
+        "requirement_id": "UPS-R-002",
+        "asset_id": "UPS-001",
+        "domain": "COMMISSIONING",
+        "title": "L4 Functional Performance Transfer & Failover Test",
+        "cx_level": "L4_FPT",
+        "required_spec_revision": "REV-2.1",
+        "mandatory": true,
+        "applicable": true,
+        "requires_calibration": true,
+        "acceptance_limits": {
+          "transfer_time_ms": {
+            "min_value": 0.0,
+            "max_value": 4.0,
+            "expected_unit": "ms"
+          }
+        }
+      },
+      {
+        "requirement_id": "UPS-R-003",
+        "asset_id": "UPS-001",
+        "domain": "COMMISSIONING",
+        "title": "IR Thermography & Busbar Torque Verification Dossier",
+        "cx_level": "L3_PRE_FUNC",
+        "required_spec_revision": "REV-2.1",
+        "mandatory": true,
+        "applicable": true,
+        "requires_calibration": false,
+        "acceptance_limits": {}
+      },
+      {
+        "requirement_id": "SWG-R-001",
+        "asset_id": "SWG-001",
+        "domain": "ELECTRICAL",
+        "title": "Switchgear N+1 Capacity Headroom Margin (>= 15%)",
+        "cx_level": "L4_FPT",
+        "required_spec_revision": "REV-1.4",
+        "mandatory": true,
+        "applicable": true,
+        "requires_calibration": true,
+        "acceptance_limits": {
+          "n_plus_1_headroom_pct": {
+            "min_value": 15.0,
+            "max_value": 100.0,
+            "expected_unit": "%"
+          }
+        }
+      },
+      {
+        "requirement_id": "CDU-R-001",
+        "asset_id": "CDU-001",
+        "domain": "THERMAL",
+        "title": "CDU Supply Temperature Envelope (ASHRAE W32 Synthetic Limit)",
+        "cx_level": "L4_FPT",
+        "required_spec_revision": "REV-3.0",
+        "mandatory": true,
+        "applicable": true,
+        "requires_calibration": true,
+        "acceptance_limits": {
+          "supply_temp_c": {
+            "min_value": 18.0,
+            "max_value": 32.0,
+            "expected_unit": "degC"
+          }
+        }
+      },
+      {
+        "requirement_id": "RCK-R-001",
+        "asset_id": "RCK-001",
+        "domain": "HARDWARE_NPI",
+        "title": "AI Rack Power-Shelf BOM & Configuration Baseline Lock",
+        "cx_level": "L3_PRE_FUNC",
+        "required_spec_revision": "REV-1.2",
+        "mandatory": true,
+        "applicable": true,
+        "requires_calibration": false,
+        "acceptance_limits": {}
+      }
+    ],
+    "evidence": [
+      {
+        "evidence_id": "EVD-UPS-001",
+        "title": "UPS-001 L1 FAT Load Bank Report",
+        "asset_id": "UPS-001",
+        "requirement_id": "UPS-R-001",
+        "cx_level": "L1_FAT",
+        "spec_revision": "REV-2.1",
+        "supplier_id": "SUP-001",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "submitted_at": "2026-12-10T15:00:00Z",
+        "calibration_valid_until": "2027-06-30T00:00:00Z",
+        "is_complete": true,
+        "description": null,
+        "raw_content": null,
+        "measurements": [
+          {
+            "measurement_id": "M-UPS-1",
+            "asset_id": "UPS-001",
+            "test_run_id": "UPS-FAT-01",
+            "parameter": "efficiency_pct",
+            "value": 96.4,
+            "unit": "%",
+            "recorded_at": "2026-12-10T14:00:00Z"
+          },
+          {
+            "measurement_id": "M-UPS-2",
+            "asset_id": "UPS-001",
+            "test_run_id": "UPS-FAT-01",
+            "parameter": "thd_voltage_pct",
+            "value": 1.8,
+            "unit": "%",
+            "recorded_at": "2026-12-10T14:15:00Z"
+          }
+        ]
+      },
+      {
+        "evidence_id": "EVD-UPS-002",
+        "title": "UPS-001 L4 Transfer Test (Partial Draft \u2014 Incomplete)",
+        "asset_id": "UPS-001",
+        "requirement_id": "UPS-R-002",
+        "cx_level": "L4_FPT",
+        "spec_revision": "REV-2.1",
+        "supplier_id": "SUP-001",
+        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "submitted_at": "2026-12-18T18:00:00Z",
+        "calibration_valid_until": "2027-06-30T00:00:00Z",
+        "is_complete": false,
+        "description": null,
+        "raw_content": null,
+        "measurements": [
+          {
+            "measurement_id": "M-UPS-3",
+            "asset_id": "UPS-001",
+            "test_run_id": "UPS-FPT-01",
+            "parameter": "transfer_time_ms",
+            "value": 2.3,
+            "unit": "ms",
+            "recorded_at": "2026-12-18T17:30:00Z"
+          }
+        ]
+      },
+      {
+        "evidence_id": "EVD-SWG-001",
+        "title": "SWG-001 N+1 Load Study (Electrical Capacity Constraint)",
+        "asset_id": "SWG-001",
+        "requirement_id": "SWG-R-001",
+        "cx_level": "L4_FPT",
+        "spec_revision": "REV-1.4",
+        "supplier_id": "SUP-001",
+        "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "submitted_at": "2026-12-19T10:00:00Z",
+        "calibration_valid_until": "2027-06-30T00:00:00Z",
+        "is_complete": true,
+        "description": null,
+        "raw_content": null,
+        "measurements": [
+          {
+            "measurement_id": "M-SWG-1",
+            "asset_id": "SWG-001",
+            "test_run_id": "SWG-FPT-01",
+            "parameter": "n_plus_1_headroom_pct",
+            "value": 11.2,
+            "unit": "%",
+            "recorded_at": "2026-12-19T09:45:00Z"
+          }
+        ]
+      },
+      {
+        "evidence_id": "EVD-CDU-001",
+        "title": "CDU-001 Thermal Load Soak (Failed Supply Temp Limit)",
+        "asset_id": "CDU-001",
+        "requirement_id": "CDU-R-001",
+        "cx_level": "L4_FPT",
+        "spec_revision": "REV-3.0",
+        "supplier_id": "SUP-002",
+        "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "submitted_at": "2026-12-19T14:00:00Z",
+        "calibration_valid_until": "2027-06-30T00:00:00Z",
+        "is_complete": true,
+        "description": null,
+        "raw_content": null,
+        "measurements": [
+          {
+            "measurement_id": "M-CDU-1",
+            "asset_id": "CDU-001",
+            "test_run_id": "CDU-FPT-01",
+            "parameter": "supply_temp_c",
+            "value": 34.8,
+            "unit": "degC",
+            "recorded_at": "2026-12-19T13:40:00Z"
+          }
+        ]
+      },
+      {
+        "evidence_id": "EVD-RCK-001A",
+        "title": "RCK-001 BOM Snapshot (Superseded REV-1.0)",
+        "asset_id": "RCK-001",
+        "requirement_id": "RCK-R-001",
+        "cx_level": "L3_PRE_FUNC",
+        "spec_revision": "REV-1.0",
+        "supplier_id": "SUP-003",
+        "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "submitted_at": "2026-12-12T09:00:00Z",
+        "calibration_valid_until": null,
+        "is_complete": true,
+        "description": null,
+        "raw_content": null,
+        "measurements": []
+      },
+      {
+        "evidence_id": "EVD-RCK-001B",
+        "title": "RCK-001 BOM Snapshot (Current REV-1.2)",
+        "asset_id": "RCK-001",
+        "requirement_id": "RCK-R-001",
+        "cx_level": "L3_PRE_FUNC",
+        "spec_revision": "REV-1.2",
+        "supplier_id": "SUP-003",
+        "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "submitted_at": "2026-12-19T16:00:00Z",
+        "calibration_valid_until": null,
+        "is_complete": true,
+        "description": null,
+        "raw_content": null,
+        "measurements": []
+      }
+    ],
     "risks": [
       {
         "risk_id": "RSK-001",
@@ -109,7 +359,7 @@
   },
   "readiness": {
     "project_id": "DC-001",
-    "evaluated_at": "2026-12-22T01:11:33.859044Z",
+    "evaluated_at": "2026-12-22T01:23:56.733670Z",
     "overall_gate_status": "CRITICAL_BLOCK",
     "assets_evaluated": 4,
     "assets_blocked": 4,
@@ -464,7 +714,7 @@
   },
   "npi_readiness": {
     "project_id": "DC-001",
-    "evaluated_at": "2026-12-22T01:11:33.859044Z",
+    "evaluated_at": "2026-12-22T01:23:56.733670Z",
     "overall_npi_score": 42.5,
     "overall_gate_status": "CRITICAL_BLOCK",
     "asset_scores": [
@@ -633,7 +883,7 @@
   },
   "commissioning": {
     "project_id": "DC-001",
-    "evaluated_at": "2026-12-22T01:11:33.859044Z",
+    "evaluated_at": "2026-12-22T01:23:56.733670Z",
     "level_distribution": {
       "L1_FAT": 0,
       "L2_RECEIPT": 0,
@@ -813,7 +1063,7 @@
     "project_id": "DC-001",
     "orchestrator": "NPI Intelligence Orchestrator",
     "execution_mode": "deterministic-grounded-local",
-    "evaluated_at": "2026-12-22T01:11:33.862290Z",
+    "evaluated_at": "2026-12-22T01:23:56.734671Z",
     "deterministic_gate_status": "CRITICAL_BLOCK",
     "executive_brief": "Program DC-001 is currently CRITICAL_BLOCK (4/4 assets blocked; NPI score 42.5/100). All findings are grounded in deterministic checks and require authenticated human sign-off for any controlled gate progression.",
     "specialist_outputs": [
@@ -945,6 +1195,56 @@
         "Prompt-injection pattern detected in evidence EVD-DEMO-INJ raw_content; content quarantined from gate authority."
       ],
       "can_override_deterministic_gate": false
+    }
+  },
+  "remediation_model": {
+    "overall_npi_score_after_all": 98.1,
+    "overall_gate_after_all": "ELIGIBLE_FOR_HUMAN_APPROVAL",
+    "asset_scores_after": {
+      "UPS-001": {
+        "asset_id": "UPS-001",
+        "asset_name": "2.5 MW Modular UPS \u2014 Train A",
+        "npi_readiness_score": 100.0,
+        "requirement_score": 100.0,
+        "config_baseline_score": 100.0,
+        "supplier_readiness_score": 100.0,
+        "risk_deficiency_score": 100.0,
+        "gate_status": "ELIGIBLE_FOR_HUMAN_APPROVAL",
+        "blocking_reasons": []
+      },
+      "SWG-001": {
+        "asset_id": "SWG-001",
+        "asset_name": "13.8 kV Medium-Voltage Main Switchgear",
+        "npi_readiness_score": 100.0,
+        "requirement_score": 100.0,
+        "config_baseline_score": 100.0,
+        "supplier_readiness_score": 100.0,
+        "risk_deficiency_score": 100.0,
+        "gate_status": "ELIGIBLE_FOR_HUMAN_APPROVAL",
+        "blocking_reasons": []
+      },
+      "CDU-001": {
+        "asset_id": "CDU-001",
+        "asset_name": "1.2 MW Direct-to-Chip Liquid Cooling Distribution Unit",
+        "npi_readiness_score": 92.5,
+        "requirement_score": 100.0,
+        "config_baseline_score": 100.0,
+        "supplier_readiness_score": 50.0,
+        "risk_deficiency_score": 100.0,
+        "gate_status": "ELIGIBLE_FOR_HUMAN_APPROVAL",
+        "blocking_reasons": []
+      },
+      "RCK-001": {
+        "asset_id": "RCK-001",
+        "asset_name": "120 kW High-Density AI Compute Rack Row-A1",
+        "npi_readiness_score": 100.0,
+        "requirement_score": 100.0,
+        "config_baseline_score": 100.0,
+        "supplier_readiness_score": 100.0,
+        "risk_deficiency_score": 100.0,
+        "gate_status": "ELIGIBLE_FOR_HUMAN_APPROVAL",
+        "blocking_reasons": []
+      }
     }
   }
 }
