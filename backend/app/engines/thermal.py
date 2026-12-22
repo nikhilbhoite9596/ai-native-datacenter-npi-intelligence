@@ -415,3 +415,12 @@ def calculate_validated_thermal(inp: ValidatedThermalCalcInput) -> ValidatedTher
         status="VERIFIED" if not checks_failed else "FAILED",
         advisory_only=True,
     )
+
+
+def solve_pump_operating_point(*args: object, **kwargs: object) -> object:
+    """Delegate to v1.5.0 mechanical pump-curve vs. system-curve operating-point solver."""
+    from app.engines.mechanical import PumpOperatingPointInput, calculate_pump_operating_point
+
+    if args and isinstance(args[0], PumpOperatingPointInput):
+        return calculate_pump_operating_point(args[0])
+    return calculate_pump_operating_point(PumpOperatingPointInput(**kwargs))  # type: ignore[arg-type]

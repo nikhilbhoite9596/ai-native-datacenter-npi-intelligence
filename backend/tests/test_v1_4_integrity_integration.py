@@ -118,8 +118,8 @@ def test_e02_legacy_calc_routes_deprecated_in_openapi() -> None:
 def test_v14_app_version_and_static_serving() -> None:
     client = _client()
     schema = client.get("/openapi.json").json()
-    assert schema["info"]["version"] == "1.4.1"
-    assert "v1.4.1" in client.get("/").text
+    assert schema["info"]["version"] == "1.5.0"
+    assert "v1.5.0" in client.get("/").text
     assert client.get("/assets/app.css").status_code == 200
 
 
@@ -128,8 +128,8 @@ def test_v141_health_exposes_version_commit_and_engine() -> None:
     r = client.get("/api/v1/health")
     assert r.status_code == 200
     data = r.json()
-    assert data["version"] == "1.4.1"
-    assert data["engine_version"] == "1.4.0-validated"
+    assert data["version"] == "1.5.0"
+    assert data["engine_version"] == "1.5.0-unified"
     assert isinstance(data["commit_sha"], str) and len(data["commit_sha"]) > 0
 
 
@@ -140,10 +140,11 @@ def test_v141_release_manifest_hashes_match_disk() -> None:
 
     repo_root = Path(__file__).resolve().parents[2]
     manifest = json.loads((repo_root / "docs" / "release_manifest.json").read_text(encoding="utf-8"))
-    assert manifest["version"] == "1.4.1"
+    assert manifest["version"] == "1.5.0"
     assert manifest["ruff_errors"] == 0
     for rel, meta in manifest["files"].items():
-        actual = hashlib.sha256((repo_root / rel).read_bytes()).hexdigest()
+        canon = (repo_root / rel).read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+        actual = hashlib.sha256(canon).hexdigest()
         assert actual == meta["sha256"], f"SHA-256 mismatch for {rel}"
 
 

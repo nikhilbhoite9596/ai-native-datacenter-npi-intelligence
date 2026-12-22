@@ -24,8 +24,12 @@ TRACKED_FILES = [
 ]
 
 
+def _canonical_lf_bytes(data: bytes) -> bytes:
+    return data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+
+
 def _sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    return hashlib.sha256(_canonical_lf_bytes(path.read_bytes())).hexdigest()
 
 
 def _git_sha(short: bool) -> str:
@@ -38,9 +42,9 @@ def _git_sha(short: bool) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate DataCenter IQ release manifest.")
-    parser.add_argument("--version", default="1.4.1")
-    parser.add_argument("--engine-version", default="1.4.0-validated")
-    parser.add_argument("--pytest-count", type=int, default=171)
+    parser.add_argument("--version", default="1.5.0")
+    parser.add_argument("--engine-version", default="1.5.0-unified")
+    parser.add_argument("--pytest-count", type=int, default=172)
     parser.add_argument("--ruff-errors", type=int, default=0)
     args = parser.parse_args()
 
@@ -49,14 +53,16 @@ def main() -> None:
         fp = ROOT / rel
         if not fp.exists():
             raise FileNotFoundError(f"Missing expected release artifact: {fp}")
+        canon = _canonical_lf_bytes(fp.read_bytes())
         files_manifest[rel] = {
-            "sha256": _sha256_file(fp),
-            "bytes": fp.stat().st_size,
+            "sha256": hashlib.sha256(canon).hexdigest(),
+            "bytes": len(canon),
         }
 
     manifest = {
         "version": args.version,
         "engine_version": args.engine_version,
+        "hash_mode": "canonical-lf",
         "commit_sha_short": _git_sha(short=True),
         "commit_sha": _git_sha(short=False),
         "release_date_utc": datetime.now(UTC).isoformat(),

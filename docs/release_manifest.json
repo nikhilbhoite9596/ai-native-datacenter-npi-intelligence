@@ -1,15 +1,16 @@
 {
-  "version": "1.4.1",
-  "engine_version": "1.4.0-validated",
-  "commit_sha_short": "a560441",
-  "commit_sha": "a56044164bc7c7f597cc7ba1f8c89c62b664ed1e",
-  "release_date_utc": "2026-12-22T02:43:07.077653+00:00",
-  "pytest_count": 172,
+  "version": "1.5.0",
+  "engine_version": "1.5.0-unified",
+  "hash_mode": "canonical-lf",
+  "commit_sha_short": "d61f843",
+  "commit_sha": "d61f8435581f5053382ba61a2a48ae1675681a06",
+  "release_date_utc": "2026-12-22T03:02:28.938439+00:00",
+  "pytest_count": 184,
   "ruff_errors": 0,
   "files": {
     "docs/index.html": {
-      "sha256": "15bd6328d8416b48736cbfa0568900e2bfd483f7a2987a1884431ffde3b1f059",
-      "bytes": 46384
+      "sha256": "1b759f583e895a23df2f8638f2662df7844761318f18dfba65a36a7c5fb0696e",
+      "bytes": 89774
     },
     "docs/assets/tokens.css": {
       "sha256": "5892ca481af427c2065c5cce684492465297b0a34a828d91d4887e0992337f08",
@@ -20,12 +21,12 @@
       "bytes": 26312
     },
     "docs/assets/app.js": {
-      "sha256": "f065d6e2924eaf2b27d3ed259aa0da4275182500d4d606916c41c4c2f2f98d82",
-      "bytes": 96904
+      "sha256": "9c7e9f265ce5456113b1498898a057722fde2a28842ebba9adc6f66e5717a126",
+      "bytes": 108774
     },
     "docs/dc001_snapshot.json": {
-      "sha256": "9b69b2c67fc205bc8fe3ab76d04ecdc7b841df18b7d2f363643f4f1c905d4b75",
-      "bytes": 56140
+      "sha256": "7551aef84b85513bed6ae7a7fd587113271118f56cd251fad8236e85cfd3265e",
+      "bytes": 119685
     }
   }
 }

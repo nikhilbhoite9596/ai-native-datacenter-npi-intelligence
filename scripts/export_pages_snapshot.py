@@ -24,7 +24,12 @@ if str(BACKEND_DIR) not in sys.path:
 os.environ.pop("OPENAI_API_KEY", None)
 
 from app.agents.orchestrator import run_orchestrated_analysis  # noqa: E402
+from app.domain.engineering_contract import build_project_engineering_assessments  # noqa: E402
 from app.engines.commissioning import evaluate_commissioning  # noqa: E402
+from app.engines.dependencies import (  # noqa: E402
+    evaluate_cross_domain_dependencies,
+    evaluate_lifecycle_traces,
+)
 from app.engines.gates import evaluate_lifecycle_gates  # noqa: E402
 from app.engines.mechanical import evaluate_mechanical_systems  # noqa: E402
 from app.engines.npi import (  # noqa: E402
@@ -34,6 +39,7 @@ from app.engines.npi import (  # noqa: E402
 )
 from app.engines.readiness import evaluate_project_readiness  # noqa: E402
 from app.engines.supplier_evidence import evaluate_suppliers_and_evidence  # noqa: E402
+from app.engines.traceability import evaluate_requirements_traceability  # noqa: E402
 from app.domain.enums import ActionStatus, SupplierStatus  # noqa: E402
 from app.schemas.contracts import CommissioningLevel, EvidenceArtifact, ProjectCreate  # noqa: E402
 
@@ -57,6 +63,10 @@ def build_snapshot() -> dict[str, object]:
     commissioning = evaluate_commissioning(project, eval_time)
     mechanical = evaluate_mechanical_systems(project, eval_time)
     lifecycle_gates = evaluate_lifecycle_gates(project, eval_time)
+    engineering_assessments = build_project_engineering_assessments(project, eval_time)
+    traceability = evaluate_requirements_traceability(project, eval_time)
+    dependencies = evaluate_cross_domain_dependencies(project, eval_time)
+    lifecycle_traces = evaluate_lifecycle_traces(project, eval_time)
     open_items = collect_open_items(project, eval_time)
     config_conflicts = detect_config_conflicts(project)
     ai_analysis = run_orchestrated_analysis(project)
@@ -135,7 +145,7 @@ def build_snapshot() -> dict[str, object]:
     risks_sorted = sorted(project.risks, key=lambda r: r.exposure_score, reverse=True)
 
     return {
-        "schema_version": "1.1",
+        "schema_version": "1.5",
         "generated_at": eval_time.isoformat(),
         "project": {
             "project_id": project.project_id,
@@ -163,6 +173,10 @@ def build_snapshot() -> dict[str, object]:
         "commissioning": commissioning.model_dump(mode="json"),
         "mechanical": mechanical.model_dump(mode="json"),
         "lifecycle_gates": lifecycle_gates.model_dump(mode="json"),
+        "engineering_assessments": engineering_assessments.model_dump(mode="json"),
+        "traceability": traceability.model_dump(mode="json"),
+        "dependencies": dependencies.model_dump(mode="json"),
+        "lifecycle_traces": lifecycle_traces.model_dump(mode="json"),
         "open_items": [item.model_dump(mode="json") for item in open_items],
         "config_conflicts": [c.model_dump(mode="json") for c in config_conflicts],
         "ai_analysis": ai_analysis.model_dump(mode="json"),

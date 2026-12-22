@@ -1,4 +1,4 @@
-# DataCenter IQ — Engineering Validation Review (v1.4.0 Audit)
+# DataCenter IQ — Engineering Validation Review (v1.5.0 Audit)
 
 **Audit Scope:** Full source-code inspection of `backend/app/engines/` (`electrical.py`, `thermal.py`, `npi.py`, `readiness.py`, `supplier_evidence.py`, `commissioning.py`), `backend/app/governance/policy.py`, and `backend/app/agents/orchestrator.py`, plus `data/synthetic/dc001/dc001_seed.json`.
 
@@ -45,3 +45,14 @@
 | `engines/commissioning.py` | L1–L5 commissioning status, handover eligibility, v1.2 gate definitions, witness records, retest tracking, handover checklist | Operational handover requires zero open critical deficiencies and zero `CRITICAL_BLOCK` gates | Deterministic fail-closed handover flag | Field witness digital signatures are modeled as records, not PKI-signed PDFs |
 | `governance/policy.py` | Human authority enforcement (`AUTHORIZED_APPROVAL_ROLES`, `AUTHORIZED_WAIVER_ROLES`) | Denies `AI_AGENT`, `CONTRACTOR`, `VIEWER`, and unknown roles; denies direct `APPROVED` on `CRITICAL_BLOCK`; restricts conditional waivers to `COMMISSIONING_LEAD` & `INFRASTRUCTURE_DIRECTOR` | Every attempt produces an immutable audit record in SQLite | Role identity is request-scoped in MVP; integrate SSO/OIDC RBAC before production |
 | `agents/orchestrator.py` | 6-specialist synthesis + `run_independent_critic` | `deterministic-grounded-local` default; optional `openai-grounded-live` (`timeout=10s`, JSON schema check, graceful fallback) | Scans evidence `title`, `description`, and `raw_content` for prompt-injection & role-spoofing; `can_override_deterministic_gate=False` | Regex injection defense is defense-in-depth, not a replacement for deterministic authority isolation |
+
+---
+
+## 4. v1.5.0 Additions (`1.5.0-unified`)
+
+| Module / Contract | Governing Logic | Key Controls |
+| --- | --- | --- |
+| `domain/engineering_contract.py` (`UnifiedEngineeringAssessment`) | 9-part standardized record across Electrical, Mechanical, Thermal (`inputs`, `applicable_requirements`, `calculations`, `results`, `validation_checks`, `missing_information`, `findings`, `supporting_evidence`, `human_approval`) | Explicitly separates `calculation_mathematically_acceptable` from `engineering_approved=False` (`advisory_only=True`) |
+| `engines/mechanical.py` (`calculate_pump_operating_point`) | $Q_{\text{op}} = \sqrt{(H_0 - H_s)/(A + K)}$, $H_{\text{op}} = H_s + K Q_{\text{op}}^2$ | Checks $Q_{\text{op}} \ge Q_{\text{req}}$, OEM BEP window, $\text{NPSH}_a - \text{NPSH}_r \ge 0.5\text{ m}$, fail-closed $H_0 \le H_s$, and glycol viscosity/density derating warning |
+| `engines/traceability.py` (`evaluate_requirements_traceability`) | End-to-end chain `REQ-* → asset → calcs → Cx tests → SHA-256 evidence → findings/risks → G0–G6 → approval_status → trace_complete` | Flags missing, incomplete, mismatched-revision, or invalid SHA-256 evidence |
+| `engines/dependencies.py` (`evaluate_cross_domain_dependencies`, `evaluate_lifecycle_traces`) | Directed BFS blast radius over `SWG-001`, `UPS-001`, `MECH-PIP-001`, `CDU-001`, `RCK-001`, `SUP-003`, `L4_FPT`, `L5_IST`, `G1–G6` | Distinguishes upstream root causes from cascading gate blocks; emits 7-step flagship traces ending in Human-Only Approval Gate |

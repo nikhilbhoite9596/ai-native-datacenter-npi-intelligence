@@ -20,7 +20,8 @@ MANIFEST_PATH = ROOT / "docs" / "release_manifest.json"
 
 
 def _sha256_bytes(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
+    canon = data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+    return hashlib.sha256(canon).hexdigest()
 
 
 def main() -> int:

@@ -5,7 +5,7 @@
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.4.1";
+  const APP_VERSION = "1.5.0";
   const ASHRAE_LIMITS = { W17: 17.0, W27: 27.0, W32: 32.0, W45: 45.0 };
   const IEEE_519_VTHD = { "<=1kV": 8.0, "1kV-69kV": 5.0, "69kV-161kV": 2.5 };
   const ENCLOSURE_FACTORS = { OPEN: 1.0, NEMA_1: 1.0, NEMA_3R: 0.96, NEMA_12: 0.92, NEMA_4X: 0.90 };
@@ -99,8 +99,14 @@
     selectedAgent: "Evidence Reviewer",
     tableFilters: {
       attention: "", attentionSev: "ALL", sortKey: "severity", sortAsc: true,
-      risk: "", evidence: "",
+      risk: "", evidence: "", trace: "",
       supQ: "", supStatus: "ALL", supSort: "supplier_id", supAsc: true,
+    },
+    selectedTraceId: "TRACE-COOLING-CDU-PIP",
+    pump: {
+      h0: 360, a: 0.000045, hs: 40, k: 0.00006, qReq: 1500,
+      bepMin: 1400, bepMax: 1900, npsha: 4.5, npshr: 3.0,
+      glycolPct: 0, glycolCurve: false, lastApiResult: null,
     },
     auditLog: [],
     pendingGovAction: null,
@@ -148,6 +154,54 @@
     if (["CONDITIONAL", "WARNING", "MAJOR", "PENDING", "INCOMPLETE", "REVIEW_REQUIRED", "PLANNED", "REQUIRED"].includes(status)) return "pill-warn";
     if (["CRITICAL_BLOCK", "FAILED", "QUALITY_HOLD", "DISQUALIFIED", "CRITICAL", "DENIED", "MISSING", "CONFLICTING_REVISION", "BLOCKED", "OPEN"].includes(status)) return "pill-danger";
     return "pill-info";
+  }
+
+  function computePumpOperatingPointLocal() {
+    const p = state.pump;
+    const headDelta = p.h0 - p.hs;
+    const denom = p.a + p.k;
+    const valid = headDelta > 0 && denom > 0;
+    const qOp = valid ? Math.sqrt(headDelta / denom) : 0;
+    const hOp = valid ? p.hs + p.k * qOp * qOp : p.h0;
+    const npshMargin = p.npsha - p.npshr;
+    const flowOk = valid && qOp >= p.qReq;
+    const bepOk = valid && qOp >= p.bepMin && qOp <= p.bepMax;
+    const npshOk = npshMargin >= 0.5;
+    const glycolOk = p.glycolPct === 0 || p.glycolCurve;
+    const checks = [
+      { lbl: "Operating Flow", val: `${qOp.toFixed(0)} L/min`, lim: `Req ≥${p.qReq} L/min`, ok: flowOk },
+      { lbl: "BEP Window", val: `${qOp.toFixed(0)} L/min`, lim: `[${p.bepMin}, ${p.bepMax}]`, ok: bepOk },
+      { lbl: "NPSH Margin", val: `${npshMargin.toFixed(2)} m`, lim: "≥0.50 m", ok: npshOk },
+      { lbl: "Glycol Curve", val: `${p.glycolPct.toFixed(0)}%`, lim: glycolOk ? (p.glycolPct === 0 ? "Water OK" : "Adjusted") : "Missing Curve", ok: glycolOk },
+    ];
+    return { qOp, hOp, valid, npshMargin, flowOk, bepOk, npshOk, glycolOk, checks, mathOk: checks.every((c) => c.ok), provenance: "js-parity-fallback-v1.5" };
+  }
+
+  async function runPumpViaApi() {
+    if (state.runtimeMode !== "LIVE_API") return;
+    const p = state.pump;
+    try {
+      const resp = await fetch(apiUrl("/api/v1/calculations/mechanical/pump-operating-point"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          equipment_id: "MECH-PMP-001", asset_id: "CDU-001",
+          pump_shutoff_head_kpa: p.h0, pump_curve_coeff_a: p.a,
+          static_head_kpa: p.hs, system_resistance_coeff_k: p.k,
+          required_flow_lpm: p.qReq, bep_min_lpm: p.bepMin, bep_max_lpm: p.bepMax,
+          npsh_available_m: p.npsha, npsh_required_m: p.npshr,
+          glycol_pct: p.glycolPct, glycol_adjusted_curve_provided: p.glycolCurve,
+        }),
+      });
+      if (resp.ok) {
+        state.pump.lastApiResult = await resp.json();
+        const ok = state.pump.lastApiResult.human_approval.calculation_mathematically_acceptable;
+        showToast(`Live API Pump Solver: ${ok ? "MATH PASS" : "CHECK FAILED"} (eng_approved=false)`);
+        render();
+      }
+    } catch (_err) {
+      showToast("Live API pump call failed — showing parity fallback.");
+    }
   }
 
   /* ---------------- Exact v1.4 Validated Formulas (Parity with Backend) ---------------- */
@@ -593,7 +647,26 @@
           ${state.auditLog.slice(0, 5).map((e) => `<div class="kv-row"><span><strong>${esc(e.decision)}</strong> <code class="mono">${esc(e.asset)}</code> (${esc(e.role)})</span><span class="pill ${pillClass(e.outcome)}">${esc(e.outcome)}</span></div>`).join("")}
         </div>
       </section>
+      <section>${renderLifecycleTraceCard()}</section>
     `;
+  }
+
+  function renderLifecycleTraceCard() {
+    const traces = state.snapshot.lifecycle_traces?.traces || [];
+    if (!traces.length) return `<div class="card"><div class="empty-state">No lifecycle trace data in snapshot.</div></div>`;
+    const active = traces.find((t) => t.trace_id === state.selectedTraceId) || traces[0];
+    return `
+      <div class="card">
+        <div class="card-head">
+          <div><h2 class="card-title">${icon("git-merge")} End-to-End Issue Trace (v1.5)</h2><div class="card-sub">Blast radius: ${active.blast_radius_count} linked nodes/gates</div></div>
+          <select style="max-width:210px; height:29px;" aria-label="Select issue trace" onchange="DCIQ.setTrace(this.value)">
+            ${traces.map((t) => `<option value="${esc(t.trace_id)}" ${t.trace_id === active.trace_id ? "selected" : ""}>${esc(t.trace_id === "TRACE-COOLING-CDU-PIP" ? "CDU-001 / MECH-PIP-001" : "UPS-001 / SWG-001 / DEF-001")}</option>`).join("")}
+          </select>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:6px; max-height:280px; overflow-y:auto;">
+          ${active.steps.map((s) => `<div class="kv-row" style="align-items:flex-start;"><span><strong class="mono">${s.step_number}. ${esc(s.stage)}:</strong> ${esc(s.summary)}</span><span class="pill ${s.status === "COMPLETE" ? "pill-ok" : s.status === "HUMAN_REQUIRED" ? "pill-info" : s.status === "PENDING" ? "pill-warn" : "pill-danger"}">${esc(s.status)}</span></div>`).join("")}
+        </div>
+      </div>`;
   }
 
   function renderDigitalTwinSvg(live) {
@@ -761,11 +834,40 @@
 
   function renderMechanical() {
     const mech = state.snapshot.mechanical;
+    const pr = computePumpOperatingPointLocal();
+    const p = state.pump;
+    const apiAppr = state.pump.lastApiResult?.human_approval;
+    const mathOk = apiAppr ? apiAppr.calculation_mathematically_acceptable : pr.mathOk;
     return `
-      ${pageHead("Infrastructure / Mechanical Engineering", "Mechanical Systems Registry (DC-001)", "Strict SHA-256 parity enforced (array length, 64-hex format, and registry match).", `<span class="pill ${pillClass(mech.overall_gate_status)}">${esc(mech.overall_gate_status)}</span>`)}
-      <div class="card"><div class="table-wrap"><table><thead><tr><th>ID</th><th>Asset</th><th>Type</th><th>Description</th><th>Inspection</th><th>Pressure</th><th>Flushing</th><th>Vibration</th><th>Gate</th></tr></thead><tbody>
+      ${pageHead("Infrastructure / Mechanical Engineering", "Mechanical Systems & Pump-Curve Solver", "Strict SHA-256 parity enforced + analytical pump-curve vs. system-resistance operating point (v1.5.0-unified).", `<span class="pill ${pillClass(mech.overall_gate_status)}">${esc(mech.overall_gate_status)}</span>${state.runtimeMode === "LIVE_API" ? `<button class="btn btn-sm" onclick="DCIQ.runPumpApi()">Solve on Live FastAPI</button>` : ""}`)}
+      <div class="card" style="margin-bottom:14px;"><div class="table-wrap"><table><thead><tr><th>ID</th><th>Asset</th><th>Type</th><th>Description</th><th>Inspection</th><th>Pressure</th><th>Flushing</th><th>Vibration</th><th>Gate</th></tr></thead><tbody>
         ${mech.equipment.map((m) => `<tr><td class="mono"><button class="btn-ghost btn-sm nowrap-id" onclick="DCIQ.openAssetDetail('${esc(m.equipment_id)}')">${esc(m.equipment_id)}</button></td><td class="mono">${esc(m.asset_id)}</td><td class="mono">${esc(m.equipment_type)}</td><td>${esc(m.description)}</td><td><span class="pill ${pillClass(m.installation_inspection_status)}">${esc(m.installation_inspection_status)}</span></td><td><span class="pill ${pillClass(m.pressure_test_status)}">${esc(m.pressure_test_status)}</span></td><td><span class="pill ${pillClass(m.flushing_cleaning_status)}">${esc(m.flushing_cleaning_status)}</span></td><td class="mono">${m.vibration_rms_mm_s !== null ? `${m.vibration_rms_mm_s} mm/s` : "N/A"}</td><td><span class="pill ${pillClass(m.gate_status)}">${esc(m.gate_status === "CRITICAL_BLOCK" ? "BLOCKED" : "ELIGIBLE")}</span></td></tr>`).join("")}
       </tbody></table></div></div>
+      <div class="grid-2" style="align-items:start;">
+        <div class="calc-group">
+          <h4>Pump Curve vs. System Curve (MECH-PMP-001)</h4>
+          <div class="slider-row"><div class="slider-head"><span>Shutoff Head H₀ (kPa)</span><span>${p.h0} kPa</span></div><input type="range" min="180" max="500" step="10" value="${p.h0}" oninput="DCIQ.setPump('h0', this.value)" /></div>
+          <div class="slider-row"><div class="slider-head"><span>Static Head Hₛ (kPa)</span><span>${p.hs} kPa</span></div><input type="range" min="0" max="150" step="5" value="${p.hs}" oninput="DCIQ.setPump('hs', this.value)" /></div>
+          <div class="slider-row"><div class="slider-head"><span>Required Flow Q_req (L/min)</span><span>${p.qReq} L/min</span></div><input type="range" min="800" max="2200" step="25" value="${p.qReq}" oninput="DCIQ.setPump('qReq', this.value)" /></div>
+          <div class="form-grid" style="margin:8px 0;">
+            <label class="field">BEP Min (L/min)<input type="number" value="${p.bepMin}" oninput="DCIQ.setPump('bepMin', this.value)" /></label>
+            <label class="field">BEP Max (L/min)<input type="number" value="${p.bepMax}" oninput="DCIQ.setPump('bepMax', this.value)" /></label>
+            <label class="field">NPSHa (m)<input type="number" step="0.1" value="${p.npsha}" oninput="DCIQ.setPump('npsha', this.value)" /></label>
+            <label class="field">NPSHr (m)<input type="number" step="0.1" value="${p.npshr}" oninput="DCIQ.setPump('npshr', this.value)" /></label>
+          </div>
+          <div class="slider-row"><div class="slider-head"><span>Glycol Concentration (%)</span><span>${p.glycolPct}%</span></div><input type="range" min="0" max="50" step="5" value="${p.glycolPct}" oninput="DCIQ.setPump('glycolPct', this.value)" /></div>
+          <label class="chk-row"><input type="checkbox" ${p.glycolCurve ? "checked" : ""} onchange="DCIQ.setPumpBool('glycolCurve', this.checked)" /> OEM Glycol-Adjusted Curve Provided</label>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <div class="card"><div id="plot-pump" style="height:285px;"></div></div>
+          <div class="metric-tiles">${pr.checks.map((c) => `<div class="metric-tile ${c.ok ? "ok" : "danger"}"><div class="ml">${esc(c.lbl)}</div><div class="mv">${esc(c.val)}</div><div class="ms">${esc(c.lim)}</div></div>`).join("")}</div>
+          <div class="calc-group"><h4>Unified 9-Part Contract Status</h4>
+            <div class="kv-row"><span>Mathematically Acceptable</span><span class="pill ${mathOk ? "pill-ok" : "pill-danger"}">${mathOk ? "TRUE" : "FALSE"}</span></div>
+            <div class="kv-row"><span>Engineering Approved (Human Gate)</span><span class="pill pill-warn">FALSE (Required)</span></div>
+            <div class="kv-row"><span>Operating Point</span><span class="mono">${pr.qOp.toFixed(1)} L/min @ ${pr.hOp.toFixed(1)} kPa (${state.pump.lastApiResult?.calculations?.engine_version || "1.5.0-unified"})</span></div>
+          </div>
+        </div>
+      </div>
     `;
   }
 
@@ -776,7 +878,20 @@
       return `${pageHead("NPI Management / Projects", "Program Portfolio", "Active synthetic program.")}<div class="card"><div class="table-wrap"><table><thead><tr><th>ID</th><th>Name</th><th>Site</th><th>Assets</th><th>Reqs</th><th>Gate</th></tr></thead><tbody><tr><td class="mono">${esc(p.project_id)}</td><td>${esc(p.name)}</td><td>${esc(p.site)} / ${esc(p.facility)}</td><td class="mono">${p.asset_count}</td><td class="mono">${p.requirement_count}</td><td><span class="pill ${pillClass(getOverallLive().gate)}">${esc(getOverallLive().gate)}</span></td></tr></tbody></table></div></div>`;
     }
     if (state.view === "npi-requirements") {
-      return `${pageHead("NPI Management / Requirements", "Mandatory Requirements & Conflicts", `${state.snapshot.config_conflicts.length} conflict(s) detected.`)}<div class="card"><div class="table-wrap"><table><thead><tr><th>Req ID</th><th>Asset</th><th>Title</th><th>Cx Level</th><th>Rev</th></tr></thead><tbody>${p.requirements.map((r) => `<tr><td class="mono">${esc(r.requirement_id)}</td><td class="mono">${esc(r.asset_id)}</td><td>${esc(r.title)}</td><td class="mono">${esc(r.cx_level)}</td><td><span class="pill pill-info">${esc(r.required_spec_revision)}</span></td></tr>`).join("")}</tbody></table></div></div>`;
+      const tr = state.snapshot.traceability;
+      const deps = state.snapshot.dependencies;
+      const q = (state.tableFilters.trace || "").trim().toLowerCase();
+      const chains = (tr?.chains || []).filter((c) => !q || `${c.requirement_id} ${c.asset_id} ${c.title} ${c.impacted_gates.join(" ")}`.toLowerCase().includes(q));
+      return `
+        ${pageHead("NPI Management / Requirements", "Requirements Traceability & Dependencies", `${state.snapshot.config_conflicts.length} conflict(s) · ${tr ? `${tr.complete_trace_count}/${tr.requirement_count} complete traces` : "Loading"} · ${deps ? `${deps.active_root_cause_count} active root causes` : ""}`)}
+        <div class="card" style="margin-bottom:14px;">
+          <div class="card-head"><h2 class="card-title">${icon("link-2")} End-to-End Requirements Traceability Matrix</h2><input type="text" style="max-width:220px; height:29px;" placeholder="Filter REQ, asset, gate..." value="${esc(state.tableFilters.trace)}" oninput="DCIQ.setFilter('trace', this.value)" /></div>
+          <div class="table-wrap"><table><thead><tr><th>Req ID</th><th>Asset</th><th>Calcs</th><th>Cx Tests</th><th>Evidence (SHA-256)</th><th>Impacted Gates</th><th>Trace</th></tr></thead><tbody>
+            ${chains.map((c) => `<tr><td class="mono nowrap-id"><strong>${esc(c.requirement_id)}</strong></td><td class="mono nowrap-id">${esc(c.asset_id)}</td><td style="font-size:11px;" class="mono">${esc(c.linked_calculations.map((x) => x.split(":")[1] || x).join(", "))}</td><td style="font-size:11px;" class="mono">${esc(c.commissioning_tests.join(", "))}</td><td style="font-size:11px;" class="mono">${c.evidence_ids.length ? c.evidence_ids.map((e) => `${esc(e.evidence_id)} (${e.sha256_valid ? "OK" : "BAD"})`).join(", ") : "MISSING"}</td><td class="mono">${esc(c.impacted_gates.join(", "))}</td><td><span class="pill ${c.trace_complete ? "pill-ok" : "pill-danger"}">${c.trace_complete ? "COMPLETE" : "INCOMPLETE"}</span></td></tr>`).join("")}
+          </tbody></table></div>
+        </div>
+        ${deps ? `<div class="card"><div class="card-head"><h2 class="card-title">${icon("network")} Cross-Domain Dependency Blast Radius</h2><span class="pill pill-danger">${deps.active_root_cause_count} Active Root Causes</span></div><div class="grid-3">${deps.root_causes.map((rc) => `<div class="calc-group" style="margin:0;"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><strong class="mono">${esc(rc.root_id)}</strong><span class="pill ${rc.active ? "pill-danger" : "pill-ok"}">Blast: ${rc.blast_radius_count}</span></div><div style="font-size:11.5px; color:var(--text-secondary); margin-bottom:6px;">${esc(rc.consequence_chain)}</div><div class="mono" style="font-size:10.5px; color:var(--text-muted);">Downstream: ${esc(rc.downstream_nodes.join(" → "))}</div><div class="mono" style="font-size:10.5px; color:var(--accent-cyan); margin-top:3px;">Gates: ${esc(rc.impacted_gates.join(", ") || "None")}</div></div>`).join("")}</div></div>` : ""}
+      `;
     }
     return `${pageHead("NPI Management / Asset Readiness", "Asset Readiness Portfolio", "Click any asset to open its 10-tab engineering dossier.")}<div class="card"><div class="table-wrap"><table><thead><tr><th>Asset</th><th>Name</th><th>Req</th><th>Config</th><th>Supplier</th><th>Risk</th><th>Score</th><th>Gate</th></tr></thead><tbody>${state.snapshot.npi_readiness.asset_scores.map((a) => { const lv = getAssetLive(a.asset_id); return `<tr><td class="mono"><button class="btn-ghost btn-sm nowrap-id" onclick="DCIQ.openAssetDetail('${esc(a.asset_id)}')">${esc(a.asset_id)}</button></td><td>${esc(a.asset_name)}</td><td class="mono">${a.requirement_score}</td><td class="mono">${a.config_baseline_score}</td><td class="mono">${a.supplier_readiness_score}</td><td class="mono">${a.risk_deficiency_score}</td><td class="mono"><strong>${lv.score.toFixed(1)}</strong></td><td><span class="pill ${pillClass(lv.gate)}">${esc(gateLabel(lv.gate))}</span></td></tr>`; }).join("")}</tbody></table></div></div>`;
   }
@@ -940,6 +1055,17 @@
         { x: [0, r.maxSafeLoad, r.maxSafeLoad, 0, 0], y: [5, 5, r.maxTemp, r.maxTemp, 5], fill: "toself", fillcolor: "rgba(16,185,129,0.16)", line: { color: "#10B981", dash: "dash" }, name: `${t.ashrae} Safe Zone`, hoverinfo: "skip" },
         { x: [t.load], y: [t.sup], mode: "markers+text", text: [`(${t.load} kW, ${t.sup.toFixed(1)}°C)`], textposition: "top center", marker: { size: 15, color: r.okTemp && r.okCap ? "#10B981" : "#EF4444", line: { color: "#fff", width: 2 } }, name: "CDU Point" },
       ], { ...base, title: { text: `ASHRAE ${t.ashrae} Operating Envelope`, font: { size: 12, color: base.font.color } }, xaxis: { range: [150, 1480], title: "Design Peak Load (kW)", gridcolor: base.gridColor }, yaxis: { range: [8, 52], title: "Supply Temp (°C)", gridcolor: base.gridColor }, legend: { orientation: "h", y: -0.25 } }, { displayModeBar: false, responsive: true });
+    } else if (state.view === "inf-mechanical") {
+      const p = state.pump;
+      const pr = computePumpOperatingPointLocal();
+      const base = getThemePlotlyBase({ t: 38, l: 50, r: 22, b: 58 });
+      const qs = []; for (let q = 0; q <= 2600; q += 100) qs.push(q);
+      Plotly.react("plot-pump", [
+        { x: qs, y: qs.map((q) => p.h0 - p.a * q * q), mode: "lines", name: "Pump Curve H(Q)", line: { color: "#2563EB", width: 2.5 } },
+        { x: qs, y: qs.map((q) => p.hs + p.k * q * q), mode: "lines", name: "System Curve H_sys(Q)", line: { color: "#F59E0B", width: 2.5 } },
+        { x: [p.bepMin, p.bepMax, p.bepMax, p.bepMin, p.bepMin], y: [0, 0, Math.max(p.h0, 420), Math.max(p.h0, 420), 0], fill: "toself", fillcolor: "rgba(16,185,129,0.12)", line: { color: "#10B981", dash: "dot" }, name: "BEP Window", hoverinfo: "skip" },
+        { x: [pr.qOp], y: [pr.hOp], mode: "markers+text", text: [`(${pr.qOp.toFixed(0)} L/m, ${pr.hOp.toFixed(0)} kPa)`], textposition: "top center", marker: { size: 13, color: pr.mathOk ? "#10B981" : "#EF4444", line: { color: "#fff", width: 2 } }, name: "Op Point" },
+      ], { ...base, title: { text: "Pump Curve vs. System Resistance Curve", font: { size: 12, color: base.font.color } }, xaxis: { title: "Flow (L/min)", range: [0, 2600], gridcolor: base.gridColor }, yaxis: { title: "Head (kPa)", range: [0, Math.max(p.h0 + 40, 420)], gridcolor: base.gridColor }, legend: { orientation: "h", y: -0.25 } }, { displayModeBar: false, responsive: true });
     }
   }
 
@@ -1033,6 +1159,10 @@
     setThStr: (k, v) => { state.th[k] = v; state.th.lastApiResult = null; render(); },
     setThBool: (k, v) => { state.th[k] = Boolean(v); state.th.lastApiResult = null; render(); },
     runThermalApi: runThermalViaApi,
+    setTrace: (id) => { state.selectedTraceId = id; render(); },
+    setPump: (k, v) => { state.pump[k] = Number(v); state.pump.lastApiResult = null; render(); },
+    setPumpBool: (k, v) => { state.pump[k] = Boolean(v); state.pump.lastApiResult = null; render(); },
+    runPumpApi: runPumpViaApi,
     submitEvidenceLive,
     toggleInjection: () => { state.injectionPreview = !state.injectionPreview; render(); },
     selectAgent: (n) => { state.selectedAgent = n; render(); },
@@ -1074,8 +1204,8 @@
       <div class="kv-row"><span>Commit SHA</span><span class="mono">${esc(sha)}</span></div>
       <div class="kv-row"><span>Release Date</span><span class="mono">${esc(relDate)}</span></div>
       <div class="kv-row"><span>Active Runtime Mode</span><span class="pill ${state.runtimeMode === "LIVE_API" ? "pill-ok" : "pill-warn"}">${esc(state.runtimeMode)}</span></div>
-      <div class="kv-row"><span>Calculation Engine</span><span class="mono">${esc(m?.engine_version || "1.4.0-validated")}</span></div>
-      <div class="kv-row"><span>Verified Test Count</span><span class="mono">${esc(m?.pytest_count ?? "171")} passed · ${esc(m?.ruff_errors ?? 0)} ruff errors</span></div>
+      <div class="kv-row"><span>Calculation Engine</span><span class="mono">${esc(m?.engine_version || "1.5.0-unified")}</span></div>
+      <div class="kv-row"><span>Verified Test Count</span><span class="mono">${esc(m?.pytest_count ?? "184")} passed · ${esc(m?.ruff_errors ?? 0)} ruff errors</span></div>
       ${filesHtml}
       <div style="margin-top:8px; font-size:10.5px; color:var(--text-muted); font-family:var(--mono);">© Nikhil Bhoite · DataCenter IQ</div>
     `;

@@ -11,7 +11,19 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from app.agents.orchestrator import OrchestratedAnalysisResponse, run_orchestrated_analysis
 from app.core.config import get_settings
 from app.db.repository import DataRepository
+from app.domain.engineering_contract import (
+    ENGINE_VERSION_V1_5,
+    ProjectEngineeringAssessmentsResponse,
+    UnifiedEngineeringAssessment,
+    build_project_engineering_assessments,
+)
 from app.engines.commissioning import CommissioningOverview, evaluate_commissioning
+from app.engines.dependencies import (
+    CrossDomainDependenciesResponse,
+    LifecycleTracesResponse,
+    evaluate_cross_domain_dependencies,
+    evaluate_lifecycle_traces,
+)
 from app.engines.electrical import (
     AdvancedElectricalCalcInput,
     AdvancedElectricalCalcResult,
@@ -24,7 +36,12 @@ from app.engines.electrical import (
     calculate_validated_electrical,
 )
 from app.engines.gates import LifecycleGatesResponse, evaluate_lifecycle_gates
-from app.engines.mechanical import MechanicalOverview, evaluate_mechanical_systems
+from app.engines.mechanical import (
+    MechanicalOverview,
+    PumpOperatingPointInput,
+    calculate_pump_operating_point,
+    evaluate_mechanical_systems,
+)
 from app.engines.npi import (
     ConfigBaselineConflict,
     NPIReadinessResponse,
@@ -50,6 +67,10 @@ from app.engines.thermal import (
     calculate_advanced_thermal,
     calculate_thermal_envelope,
     calculate_validated_thermal,
+)
+from app.engines.traceability import (
+    RequirementsTraceabilityResponse,
+    evaluate_requirements_traceability,
 )
 from app.governance.policy import evaluate_human_approval
 from app.schemas.contracts import (
@@ -103,7 +124,7 @@ def health(repo: DataRepository = Depends(get_repo)) -> dict[str, object]:
         "service": "datacenter-iq",
         "version": settings.app_version,
         "commit_sha": _get_commit_sha(),
-        "engine_version": "1.4.0-validated",
+        "engine_version": ENGINE_VERSION_V1_5,
         "projects_loaded": len(repo.list_projects()),
     }
 
@@ -272,6 +293,56 @@ def get_mechanical_overview(
     project_id: str, repo: DataRepository = Depends(get_repo)
 ) -> MechanicalOverview:
     return evaluate_mechanical_systems(_require_project(repo, project_id))
+
+
+@router.post(
+    "/calculations/mechanical/pump-operating-point",
+    response_model=UnifiedEngineeringAssessment,
+)
+def run_pump_operating_point(
+    payload: PumpOperatingPointInput,
+) -> UnifiedEngineeringAssessment:
+    return calculate_pump_operating_point(payload)
+
+
+@router.get(
+    "/projects/{project_id}/engineering-assessments",
+    response_model=ProjectEngineeringAssessmentsResponse,
+)
+def get_engineering_assessments(
+    project_id: str, repo: DataRepository = Depends(get_repo)
+) -> ProjectEngineeringAssessmentsResponse:
+    return build_project_engineering_assessments(_require_project(repo, project_id))
+
+
+@router.get(
+    "/projects/{project_id}/traceability",
+    response_model=RequirementsTraceabilityResponse,
+)
+def get_requirements_traceability(
+    project_id: str, repo: DataRepository = Depends(get_repo)
+) -> RequirementsTraceabilityResponse:
+    return evaluate_requirements_traceability(_require_project(repo, project_id))
+
+
+@router.get(
+    "/projects/{project_id}/dependencies",
+    response_model=CrossDomainDependenciesResponse,
+)
+def get_cross_domain_dependencies(
+    project_id: str, repo: DataRepository = Depends(get_repo)
+) -> CrossDomainDependenciesResponse:
+    return evaluate_cross_domain_dependencies(_require_project(repo, project_id))
+
+
+@router.get(
+    "/projects/{project_id}/lifecycle-trace",
+    response_model=LifecycleTracesResponse,
+)
+def get_lifecycle_traces(
+    project_id: str, repo: DataRepository = Depends(get_repo)
+) -> LifecycleTracesResponse:
+    return evaluate_lifecycle_traces(_require_project(repo, project_id))
 
 
 @router.get("/projects/{project_id}/gates", response_model=LifecycleGatesResponse)
