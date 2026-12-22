@@ -25,6 +25,13 @@ class SupplierAssessment(BaseModel):
     risk_tier: Severity
     blocks_program_readiness: bool
     recommended_action: str
+    # v1.2 CAPA, delivery, technical compliance, equipment-specific qualification
+    capa_open_count: int = 0
+    capa_overdue_count: int = 0
+    on_time_delivery_pct: float = 100.0
+    technical_compliance_score: float = 100.0
+    qualified_equipment_types: list[str] = Field(default_factory=list)
+    delivery_risk_flag: bool = False
 
 
 class EvidenceCoverageItem(BaseModel):
@@ -79,6 +86,10 @@ def evaluate_suppliers_and_evidence(project: ProjectCreate) -> SupplierEvidenceS
             tier = Severity.CRITICAL
             blocks = True
             rec = f"Maintain hold on {s.supplier_id}; close {s.open_ncr_count} NCR(s) and re-audit."
+        elif s.capa_overdue_count > 0:
+            tier = Severity.CRITICAL
+            blocks = True
+            rec = f"Resolve {s.capa_overdue_count} overdue CAPA(s) for {s.supplier_id}."
         elif s.qualification_status == SupplierStatus.CONDITIONAL or s.open_ncr_count > 0:
             tier = Severity.MAJOR
             blocks = False
@@ -101,6 +112,12 @@ def evaluate_suppliers_and_evidence(project: ProjectCreate) -> SupplierEvidenceS
                 risk_tier=tier,
                 blocks_program_readiness=blocks,
                 recommended_action=rec,
+                capa_open_count=s.capa_open_count,
+                capa_overdue_count=s.capa_overdue_count,
+                on_time_delivery_pct=s.on_time_delivery_pct,
+                technical_compliance_score=s.technical_compliance_score,
+                qualified_equipment_types=s.qualified_equipment_types,
+                delivery_risk_flag=s.on_time_delivery_pct < 90.0,
             )
         )
 

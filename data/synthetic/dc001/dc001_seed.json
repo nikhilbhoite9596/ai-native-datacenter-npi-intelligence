@@ -11,7 +11,12 @@
       "category": "Electrical / UPS & Switchgear",
       "qualification_status": "QUALIFIED",
       "open_ncr_count": 0,
-      "quality_score": 94.0
+      "quality_score": 94.0,
+      "capa_open_count": 0,
+      "capa_overdue_count": 0,
+      "on_time_delivery_pct": 96.5,
+      "technical_compliance_score": 98.0,
+      "qualified_equipment_types": ["UPS", "SWITCHGEAR"]
     },
     {
       "supplier_id": "SUP-002",
@@ -19,7 +24,12 @@
       "category": "Liquid Cooling / CDU",
       "qualification_status": "CONDITIONAL",
       "open_ncr_count": 2,
-      "quality_score": 78.5
+      "quality_score": 78.5,
+      "capa_open_count": 2,
+      "capa_overdue_count": 0,
+      "on_time_delivery_pct": 88.0,
+      "technical_compliance_score": 84.0,
+      "qualified_equipment_types": ["CDU_INSTALL", "HEAT_EXCHANGER"]
     },
     {
       "supplier_id": "SUP-003",
@@ -27,7 +37,12 @@
       "category": "AI Server Rack Integration",
       "qualification_status": "QUALITY_HOLD",
       "open_ncr_count": 4,
-      "quality_score": 62.0
+      "quality_score": 62.0,
+      "capa_open_count": 3,
+      "capa_overdue_count": 1,
+      "on_time_delivery_pct": 74.0,
+      "technical_compliance_score": 65.0,
+      "qualified_equipment_types": ["COMPUTE_RACK"]
     }
   ],
   "assets": [
@@ -355,6 +370,85 @@
       "severity": "CRITICAL",
       "description": "Static bypass transfer alarm did not propagate to BMS SCADA during L4 test.",
       "status": "OPEN"
+    }
+  ],
+  "mechanical_equipment": [
+    {
+      "equipment_id": "MECH-PMP-001",
+      "asset_id": "CDU-001",
+      "equipment_type": "PUMP",
+      "description": "CDU-001 Secondary Circulation Pump A (Synthetic)",
+      "installation_inspection_status": "VERIFIED",
+      "pressure_test_medium": "HYDROSTATIC",
+      "pressure_test_passed": true,
+      "pressure_test_kpa": 400.0,
+      "flushing_cleaning_status": "VERIFIED",
+      "vibration_rms_mm_s": 1.85,
+      "vibration_limit_mm_s": 2.8,
+      "evidence_ids": ["EVD-CDU-001"],
+      "evidence_sha256s": ["dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"]
+    },
+    {
+      "equipment_id": "MECH-PIP-001",
+      "asset_id": "CDU-001",
+      "equipment_type": "PIPING",
+      "description": "Stainless Row-A1 Liquid Cooling Supply/Return Header (Synthetic)",
+      "installation_inspection_status": "VERIFIED",
+      "pressure_test_medium": "HYDROSTATIC",
+      "pressure_test_passed": true,
+      "pressure_test_kpa": 450.0,
+      "flushing_cleaning_status": "PENDING",
+      "vibration_rms_mm_s": null,
+      "vibration_limit_mm_s": 2.8,
+      "evidence_ids": ["EVD-CDU-001"],
+      "evidence_sha256s": ["dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"]
+    },
+    {
+      "equipment_id": "MECH-HX-001",
+      "asset_id": "CDU-001",
+      "equipment_type": "HEAT_EXCHANGER",
+      "description": "Brazed Plate Liquid-to-Liquid Heat Exchanger (Synthetic)",
+      "installation_inspection_status": "VERIFIED",
+      "pressure_test_medium": "HYDROSTATIC",
+      "pressure_test_passed": true,
+      "pressure_test_kpa": 400.0,
+      "flushing_cleaning_status": "VERIFIED",
+      "vibration_rms_mm_s": null,
+      "vibration_limit_mm_s": 2.8,
+      "evidence_ids": ["EVD-CDU-001"],
+      "evidence_sha256s": ["dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"]
+    },
+    {
+      "equipment_id": "MECH-VLV-001",
+      "asset_id": "CDU-001",
+      "equipment_type": "VALVE",
+      "description": "PICV Flow Balancing Valve — Row-A1 Branch (Synthetic)",
+      "installation_inspection_status": "VERIFIED",
+      "pressure_test_medium": "HYDROSTATIC",
+      "pressure_test_passed": true,
+      "pressure_test_kpa": 400.0,
+      "flushing_cleaning_status": "VERIFIED",
+      "vibration_rms_mm_s": null,
+      "vibration_limit_mm_s": 2.8,
+      "evidence_ids": ["EVD-CDU-001"],
+      "evidence_sha256s": ["dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"]
+    }
+  ],
+  "witness_records": [
+    {
+      "witness_id": "WIT-001",
+      "asset_id": "UPS-001",
+      "cx_level": "L1_FAT",
+      "witness_role": "COMMISSIONING_LEAD",
+      "status": "SIGNED"
+    }
+  ],
+  "retest_records": [
+    {
+      "retest_id": "RET-001",
+      "asset_id": "CDU-001",
+      "reason": "Supply temperature excursion (34.8 degC > 32.0 degC)",
+      "status": "REQUIRED"
     }
   ]
 }

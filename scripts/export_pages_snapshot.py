@@ -25,6 +25,8 @@ os.environ.pop("OPENAI_API_KEY", None)
 
 from app.agents.orchestrator import run_orchestrated_analysis  # noqa: E402
 from app.engines.commissioning import evaluate_commissioning  # noqa: E402
+from app.engines.gates import evaluate_lifecycle_gates  # noqa: E402
+from app.engines.mechanical import evaluate_mechanical_systems  # noqa: E402
 from app.engines.npi import (  # noqa: E402
     collect_open_items,
     detect_config_conflicts,
@@ -53,6 +55,8 @@ def build_snapshot() -> dict[str, object]:
     npi = evaluate_npi_readiness(project, eval_time)
     suppliers_evidence = evaluate_suppliers_and_evidence(project)
     commissioning = evaluate_commissioning(project, eval_time)
+    mechanical = evaluate_mechanical_systems(project, eval_time)
+    lifecycle_gates = evaluate_lifecycle_gates(project, eval_time)
     open_items = collect_open_items(project, eval_time)
     config_conflicts = detect_config_conflicts(project)
     ai_analysis = run_orchestrated_analysis(project)
@@ -120,6 +124,8 @@ def build_snapshot() -> dict[str, object]:
         if sup.supplier_id == "SUP-003":
             sup.qualification_status = SupplierStatus.QUALIFIED
             sup.open_ncr_count = 0
+            sup.capa_open_count = 0
+            sup.capa_overdue_count = 0
             sup.quality_score = 95.0
     for rsk in remediated.risks:
         rsk.status = "MITIGATED"
@@ -155,6 +161,8 @@ def build_snapshot() -> dict[str, object]:
         "npi_readiness": npi.model_dump(mode="json"),
         "suppliers_evidence": suppliers_evidence.model_dump(mode="json"),
         "commissioning": commissioning.model_dump(mode="json"),
+        "mechanical": mechanical.model_dump(mode="json"),
+        "lifecycle_gates": lifecycle_gates.model_dump(mode="json"),
         "open_items": [item.model_dump(mode="json") for item in open_items],
         "config_conflicts": [c.model_dump(mode="json") for c in config_conflicts],
         "ai_analysis": ai_analysis.model_dump(mode="json"),

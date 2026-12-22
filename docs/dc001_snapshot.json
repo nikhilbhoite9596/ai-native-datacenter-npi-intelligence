@@ -1,6 +1,6 @@
 {
   "schema_version": "1.1",
-  "generated_at": "2026-12-22T01:23:56.733670+00:00",
+  "generated_at": "2026-12-22T01:36:31.181932+00:00",
   "project": {
     "project_id": "DC-001",
     "name": "Project DC-001: Hyperscale AI Facility Readiness (Synthetic)",
@@ -359,7 +359,7 @@
   },
   "readiness": {
     "project_id": "DC-001",
-    "evaluated_at": "2026-12-22T01:23:56.733670Z",
+    "evaluated_at": "2026-12-22T01:36:31.181932Z",
     "overall_gate_status": "CRITICAL_BLOCK",
     "assets_evaluated": 4,
     "assets_blocked": 4,
@@ -714,7 +714,7 @@
   },
   "npi_readiness": {
     "project_id": "DC-001",
-    "evaluated_at": "2026-12-22T01:23:56.733670Z",
+    "evaluated_at": "2026-12-22T01:36:31.181932Z",
     "overall_npi_score": 42.5,
     "overall_gate_status": "CRITICAL_BLOCK",
     "asset_scores": [
@@ -793,7 +793,16 @@
         "incomplete_evidence_count": 1,
         "risk_tier": "INFO",
         "blocks_program_readiness": false,
-        "recommended_action": "Maintain standard incoming inspection cadence."
+        "recommended_action": "Maintain standard incoming inspection cadence.",
+        "capa_open_count": 0,
+        "capa_overdue_count": 0,
+        "on_time_delivery_pct": 96.5,
+        "technical_compliance_score": 98.0,
+        "qualified_equipment_types": [
+          "UPS",
+          "SWITCHGEAR"
+        ],
+        "delivery_risk_flag": false
       },
       {
         "supplier_id": "SUP-002",
@@ -806,7 +815,16 @@
         "incomplete_evidence_count": 0,
         "risk_tier": "MAJOR",
         "blocks_program_readiness": false,
-        "recommended_action": "Track conditional closure for SUP-002 (2 open NCRs)."
+        "recommended_action": "Track conditional closure for SUP-002 (2 open NCRs).",
+        "capa_open_count": 2,
+        "capa_overdue_count": 0,
+        "on_time_delivery_pct": 88.0,
+        "technical_compliance_score": 84.0,
+        "qualified_equipment_types": [
+          "CDU_INSTALL",
+          "HEAT_EXCHANGER"
+        ],
+        "delivery_risk_flag": true
       },
       {
         "supplier_id": "SUP-003",
@@ -819,7 +837,15 @@
         "incomplete_evidence_count": 0,
         "risk_tier": "CRITICAL",
         "blocks_program_readiness": true,
-        "recommended_action": "Maintain hold on SUP-003; close 4 NCR(s) and re-audit."
+        "recommended_action": "Maintain hold on SUP-003; close 4 NCR(s) and re-audit.",
+        "capa_open_count": 3,
+        "capa_overdue_count": 1,
+        "on_time_delivery_pct": 74.0,
+        "technical_compliance_score": 65.0,
+        "qualified_equipment_types": [
+          "COMPUTE_RACK"
+        ],
+        "delivery_risk_flag": true
       }
     ],
     "evidence_coverage": [
@@ -883,7 +909,7 @@
   },
   "commissioning": {
     "project_id": "DC-001",
-    "evaluated_at": "2026-12-22T01:23:56.733670Z",
+    "evaluated_at": "2026-12-22T01:36:31.181932Z",
     "level_distribution": {
       "L1_FAT": 0,
       "L2_RECEIPT": 0,
@@ -945,6 +971,388 @@
           "CONFLICTING_EVIDENCE_REVISIONS: Conflicting evidence revisions ['REV-1.0', 'REV-1.2'] submitted for RCK-R-001 (required: REV-1.2).",
           "SPEC_REVISION_MISMATCH: Evidence EVD-RCK-001A is REV-1.0, expected REV-1.2."
         ]
+      }
+    ],
+    "gate_definitions": [
+      {
+        "cx_level": "L1_FAT",
+        "name": "Factory Acceptance Test",
+        "required_witness": true,
+        "exit_criteria": "Signed OEM FAT package and valid calibration certs."
+      },
+      {
+        "cx_level": "L2_RECEIPT",
+        "name": "Site Receiving & Inspection",
+        "required_witness": false,
+        "exit_criteria": "Shock/tilt inspection, nameplate check, BOM match."
+      },
+      {
+        "cx_level": "L3_PRE_FUNC",
+        "name": "Pre-Functional Verification",
+        "required_witness": true,
+        "exit_criteria": "IR thermography, torque checks, mechanical pressure/flush tests."
+      },
+      {
+        "cx_level": "L4_FPT",
+        "name": "Functional Performance Test",
+        "required_witness": true,
+        "exit_criteria": "Full load/failover/thermal soak tests with zero open critical deficiencies."
+      },
+      {
+        "cx_level": "L5_IST",
+        "name": "Integrated Systems Test",
+        "required_witness": true,
+        "exit_criteria": "Black-start, cooling failover, BMS SCADA alarm propagation verified."
+      }
+    ],
+    "witness_record_count": 1,
+    "retest_record_count": 1,
+    "handover_checklist": [
+      {
+        "item_id": "HO-001",
+        "description": "All mandatory asset readiness gates eligible for human approval",
+        "complete": false,
+        "owner_role": "COMMISSIONING_LEAD"
+      },
+      {
+        "item_id": "HO-002",
+        "description": "Zero open critical commissioning deficiencies",
+        "complete": false,
+        "owner_role": "COMMISSIONING_ENGINEER"
+      },
+      {
+        "item_id": "HO-003",
+        "description": "Witnessed L4/L5 test records attached",
+        "complete": true,
+        "owner_role": "COMMISSIONING_LEAD"
+      },
+      {
+        "item_id": "HO-004",
+        "description": "O&M manuals, redlines, and final SHA-256 dossier archived",
+        "complete": false,
+        "owner_role": "INFRASTRUCTURE_DIRECTOR"
+      }
+    ],
+    "advisory_only": true
+  },
+  "mechanical": {
+    "project_id": "DC-001",
+    "evaluated_at": "2026-12-22T01:36:31.181932Z",
+    "equipment_count": 4,
+    "equipment_blocked": 1,
+    "overall_gate_status": "CRITICAL_BLOCK",
+    "equipment": [
+      {
+        "equipment_id": "MECH-PMP-001",
+        "asset_id": "CDU-001",
+        "equipment_type": "PUMP",
+        "description": "CDU-001 Secondary Circulation Pump A (Synthetic)",
+        "installation_inspection_status": "VERIFIED",
+        "pressure_test_status": "VERIFIED",
+        "flushing_cleaning_status": "VERIFIED",
+        "vibration_status": "VERIFIED",
+        "vibration_rms_mm_s": 1.85,
+        "vibration_limit_mm_s": 2.8,
+        "evidence_verified_count": 1,
+        "blocking_reasons": [],
+        "gate_status": "ELIGIBLE_FOR_HUMAN_APPROVAL"
+      },
+      {
+        "equipment_id": "MECH-PIP-001",
+        "asset_id": "CDU-001",
+        "equipment_type": "PIPING",
+        "description": "Stainless Row-A1 Liquid Cooling Supply/Return Header (Synthetic)",
+        "installation_inspection_status": "VERIFIED",
+        "pressure_test_status": "VERIFIED",
+        "flushing_cleaning_status": "PENDING",
+        "vibration_status": "NOT_APPLICABLE",
+        "vibration_rms_mm_s": null,
+        "vibration_limit_mm_s": 2.8,
+        "evidence_verified_count": 1,
+        "blocking_reasons": [
+          "Flushing/cleaning status is PENDING."
+        ],
+        "gate_status": "CRITICAL_BLOCK"
+      },
+      {
+        "equipment_id": "MECH-HX-001",
+        "asset_id": "CDU-001",
+        "equipment_type": "HEAT_EXCHANGER",
+        "description": "Brazed Plate Liquid-to-Liquid Heat Exchanger (Synthetic)",
+        "installation_inspection_status": "VERIFIED",
+        "pressure_test_status": "VERIFIED",
+        "flushing_cleaning_status": "VERIFIED",
+        "vibration_status": "NOT_APPLICABLE",
+        "vibration_rms_mm_s": null,
+        "vibration_limit_mm_s": 2.8,
+        "evidence_verified_count": 1,
+        "blocking_reasons": [],
+        "gate_status": "ELIGIBLE_FOR_HUMAN_APPROVAL"
+      },
+      {
+        "equipment_id": "MECH-VLV-001",
+        "asset_id": "CDU-001",
+        "equipment_type": "VALVE",
+        "description": "PICV Flow Balancing Valve \u2014 Row-A1 Branch (Synthetic)",
+        "installation_inspection_status": "VERIFIED",
+        "pressure_test_status": "VERIFIED",
+        "flushing_cleaning_status": "VERIFIED",
+        "vibration_status": "NOT_APPLICABLE",
+        "vibration_rms_mm_s": null,
+        "vibration_limit_mm_s": 2.8,
+        "evidence_verified_count": 1,
+        "blocking_reasons": [],
+        "gate_status": "ELIGIBLE_FOR_HUMAN_APPROVAL"
+      }
+    ],
+    "advisory_only": true
+  },
+  "lifecycle_gates": {
+    "project_id": "DC-001",
+    "evaluated_at": "2026-12-22T01:36:31.181932Z",
+    "current_gate": "G1",
+    "overall_gate_status": "CRITICAL_BLOCK",
+    "gates": [
+      {
+        "gate_id": "G0",
+        "gate_name": "Requirements Defined",
+        "owner_role": "PROGRAM_MANAGER",
+        "approval_authority": "INFRASTRUCTURE_DIRECTOR",
+        "mandatory_requirements": [
+          "UPS-R-001",
+          "UPS-R-002",
+          "UPS-R-003",
+          "SWG-R-001",
+          "CDU-R-001",
+          "RCK-R-001"
+        ],
+        "required_evidence_ids": [],
+        "missing_evidence_ids": [],
+        "open_deficiencies": [],
+        "high_risk_ids": [],
+        "blocking_reasons": [],
+        "audit_event_count": 0,
+        "gate_status": "ELIGIBLE_FOR_HUMAN_APPROVAL",
+        "progressed": true
+      },
+      {
+        "gate_id": "G1",
+        "gate_name": "Design Ready",
+        "owner_role": "ELECTRICAL_PE",
+        "approval_authority": "INFRASTRUCTURE_DIRECTOR",
+        "mandatory_requirements": [
+          "UPS-R-001",
+          "UPS-R-002",
+          "UPS-R-003",
+          "SWG-R-001",
+          "CDU-R-001",
+          "RCK-R-001"
+        ],
+        "required_evidence_ids": [
+          "EVD-UPS-001",
+          "EVD-UPS-002",
+          "EVD-SWG-001",
+          "EVD-CDU-001",
+          "EVD-RCK-001A",
+          "EVD-RCK-001B"
+        ],
+        "missing_evidence_ids": [],
+        "open_deficiencies": [],
+        "high_risk_ids": [
+          "RSK-001",
+          "RSK-002",
+          "RSK-003"
+        ],
+        "blocking_reasons": [
+          "Config conflict on RCK-001/RCK-R-001: ['REV-1.0', 'REV-1.2']."
+        ],
+        "audit_event_count": 0,
+        "gate_status": "CRITICAL_BLOCK",
+        "progressed": false
+      },
+      {
+        "gate_id": "G2",
+        "gate_name": "Supplier Ready",
+        "owner_role": "SUPPLIER_QUALITY_ENGINEER",
+        "approval_authority": "PROGRAM_MANAGER",
+        "mandatory_requirements": [
+          "SUP-001",
+          "SUP-002",
+          "SUP-003"
+        ],
+        "required_evidence_ids": [
+          "EVD-UPS-001",
+          "EVD-UPS-002",
+          "EVD-SWG-001",
+          "EVD-CDU-001",
+          "EVD-RCK-001A",
+          "EVD-RCK-001B"
+        ],
+        "missing_evidence_ids": [],
+        "open_deficiencies": [],
+        "high_risk_ids": [
+          "RSK-001",
+          "RSK-002",
+          "RSK-003"
+        ],
+        "blocking_reasons": [
+          "Supplier SUP-003 is on QUALITY_HOLD or DISQUALIFIED.",
+          "Supplier SUP-003 has 1 overdue CAPA(s)."
+        ],
+        "audit_event_count": 0,
+        "gate_status": "CRITICAL_BLOCK",
+        "progressed": false
+      },
+      {
+        "gate_id": "G3",
+        "gate_name": "Installation Ready",
+        "owner_role": "COMMISSIONING_LEAD",
+        "approval_authority": "COMMISSIONING_LEAD",
+        "mandatory_requirements": [
+          "UPS-R-003",
+          "RCK-R-001"
+        ],
+        "required_evidence_ids": [
+          "EVD-UPS-001",
+          "EVD-UPS-002",
+          "EVD-SWG-001",
+          "EVD-CDU-001",
+          "EVD-RCK-001A",
+          "EVD-RCK-001B"
+        ],
+        "missing_evidence_ids": [
+          "UPS-R-003"
+        ],
+        "open_deficiencies": [],
+        "high_risk_ids": [
+          "RSK-001",
+          "RSK-002",
+          "RSK-003"
+        ],
+        "blocking_reasons": [
+          "Missing L3 pre-functional evidence for UPS-R-003.",
+          "1 mechanical equipment item(s) blocked on inspection/test/vibration."
+        ],
+        "audit_event_count": 0,
+        "gate_status": "CRITICAL_BLOCK",
+        "progressed": false
+      },
+      {
+        "gate_id": "G4",
+        "gate_name": "Validation Ready",
+        "owner_role": "ELECTRICAL_PE",
+        "approval_authority": "COMMISSIONING_LEAD",
+        "mandatory_requirements": [
+          "UPS-R-001",
+          "UPS-R-002",
+          "UPS-R-003",
+          "SWG-R-001",
+          "CDU-R-001",
+          "RCK-R-001"
+        ],
+        "required_evidence_ids": [
+          "EVD-UPS-001",
+          "EVD-UPS-002",
+          "EVD-SWG-001",
+          "EVD-CDU-001",
+          "EVD-RCK-001A",
+          "EVD-RCK-001B"
+        ],
+        "missing_evidence_ids": [
+          "UPS-R-003"
+        ],
+        "open_deficiencies": [],
+        "high_risk_ids": [
+          "RSK-001",
+          "RSK-002",
+          "RSK-003"
+        ],
+        "blocking_reasons": [
+          "Validation failure: SWG-001:MEASUREMENT_OUT_OF_SPEC.",
+          "Validation failure: CDU-001:MEASUREMENT_OUT_OF_SPEC.",
+          "Missing mandatory evidence: UPS-R-003."
+        ],
+        "audit_event_count": 0,
+        "gate_status": "CRITICAL_BLOCK",
+        "progressed": false
+      },
+      {
+        "gate_id": "G5",
+        "gate_name": "Commissioning Ready",
+        "owner_role": "COMMISSIONING_LEAD",
+        "approval_authority": "INFRASTRUCTURE_DIRECTOR",
+        "mandatory_requirements": [
+          "UPS-R-001",
+          "UPS-R-002",
+          "UPS-R-003",
+          "SWG-R-001",
+          "CDU-R-001",
+          "RCK-R-001"
+        ],
+        "required_evidence_ids": [
+          "EVD-UPS-001",
+          "EVD-UPS-002",
+          "EVD-SWG-001",
+          "EVD-CDU-001",
+          "EVD-RCK-001A",
+          "EVD-RCK-001B"
+        ],
+        "missing_evidence_ids": [
+          "UPS-R-003"
+        ],
+        "open_deficiencies": [
+          "DEF-001"
+        ],
+        "high_risk_ids": [
+          "RSK-001",
+          "RSK-002",
+          "RSK-003"
+        ],
+        "blocking_reasons": [
+          "Open critical deficiency: DEF-001.",
+          "Incomplete commissioning evidence: EVD-UPS-002."
+        ],
+        "audit_event_count": 0,
+        "gate_status": "CRITICAL_BLOCK",
+        "progressed": false
+      },
+      {
+        "gate_id": "G6",
+        "gate_name": "Operational Handover",
+        "owner_role": "INFRASTRUCTURE_DIRECTOR",
+        "approval_authority": "INFRASTRUCTURE_DIRECTOR",
+        "mandatory_requirements": [
+          "UPS-001",
+          "SWG-001",
+          "CDU-001",
+          "RCK-001"
+        ],
+        "required_evidence_ids": [
+          "EVD-UPS-001",
+          "EVD-UPS-002",
+          "EVD-SWG-001",
+          "EVD-CDU-001",
+          "EVD-RCK-001A",
+          "EVD-RCK-001B"
+        ],
+        "missing_evidence_ids": [
+          "UPS-R-003"
+        ],
+        "open_deficiencies": [
+          "DEF-001"
+        ],
+        "high_risk_ids": [
+          "RSK-001",
+          "RSK-002",
+          "RSK-003"
+        ],
+        "blocking_reasons": [
+          "Commissioning handover is blocked by open asset/deficiency items.",
+          "4 asset(s) remain in CRITICAL_BLOCK."
+        ],
+        "audit_event_count": 0,
+        "gate_status": "CRITICAL_BLOCK",
+        "progressed": false
       }
     ],
     "advisory_only": true
@@ -1063,7 +1471,7 @@
     "project_id": "DC-001",
     "orchestrator": "NPI Intelligence Orchestrator",
     "execution_mode": "deterministic-grounded-local",
-    "evaluated_at": "2026-12-22T01:23:56.734671Z",
+    "evaluated_at": "2026-12-22T01:36:31.184382Z",
     "deterministic_gate_status": "CRITICAL_BLOCK",
     "executive_brief": "Program DC-001 is currently CRITICAL_BLOCK (4/4 assets blocked; NPI score 42.5/100). All findings are grounded in deterministic checks and require authenticated human sign-off for any controlled gate progression.",
     "specialist_outputs": [

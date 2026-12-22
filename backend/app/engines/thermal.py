@@ -169,3 +169,244 @@ def calculate_advanced_thermal(inp: AdvancedThermalCalcInput) -> AdvancedThermal
         status="VERIFIED" if not checks_failed else "FAILED",
         advisory_only=True,
     )
+
+
+# ============================================================================
+# v1.2 HARDENED & TRACEABLE THERMAL / LIQUID-COOLING VALIDATION ENGINE
+# ============================================================================
+
+
+def _water_cp_kj_per_kg_k(mean_temp_c: float) -> float:
+    """Pure-water Cp(T) polynomial approximation valid over 5-60 degC (non-glycol)."""
+    dt = mean_temp_c - 32.0
+    return 4.178 + 0.000028 * (dt * dt)
+
+
+def _water_density_kg_per_l(mean_temp_c: float) -> float:
+    """Pure-water density(T) polynomial approximation valid over 5-60 degC (non-glycol)."""
+    return 1.0003 - 0.00005 * mean_temp_c - 0.0000039 * (mean_temp_c * mean_temp_c)
+
+
+class ThermalCheckRecord(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    check_name: str
+    equation: str
+    calculated_value: float | str
+    limit_value: float | str
+    unit: str
+    passed: bool
+    classification: str
+    assumptions: list[str]
+    notes: str
+
+
+class ValidatedThermalCalcInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    asset_id: str = Field(..., min_length=1)
+    ashrae_class: ASHRAEWaterClass = ASHRAEWaterClass.W32
+    supply_temp_c: float = Field(..., ge=5.0, le=60.0)
+    delta_t_c: float = Field(..., gt=0.5, le=30.0)
+    # Explicit load & redundancy distinctions
+    connected_load_kw: float = Field(..., gt=0.0)
+    design_peak_load_kw: float = Field(..., gt=0.0)
+    actual_operating_load_kw: float = Field(..., gt=0.0)
+    nominal_cdu_capacity_kw: float = Field(..., gt=0.0)
+    available_redundant_capacity_kw: float = Field(..., gt=0.0)
+    min_capacity_margin_pct: float = Field(15.0, ge=0.0, le=50.0)
+    # Flow verification
+    configured_flow_lpm: float = Field(..., gt=0.0)
+    # Hydraulic operating point
+    loop_dp_kpa: float = Field(..., ge=0.0)
+    filter_dp_kpa: float = Field(..., ge=0.0)
+    fouling_allowance_kpa: float = Field(..., ge=0.0)
+    pump_head_at_required_flow_kpa: float = Field(..., gt=0.0)
+    min_pump_head_margin_pct: float = Field(15.0, ge=0.0, le=50.0)
+    # Procedure-backed leak test
+    test_procedure_id: str = Field(..., min_length=1)
+    test_medium: str = Field("HYDROSTATIC", pattern="^(HYDROSTATIC|PNEUMATIC)$")
+    temp_stabilized: bool = True
+    instrument_accuracy_kpa: float = Field(..., ge=0.0)
+    leak_test_initial_pressure_kpa: float = Field(..., gt=0.0)
+    leak_test_final_pressure_kpa: float = Field(..., ge=0.0)
+    hold_duration_min: float = Field(..., gt=0.0)
+    max_pressure_decay_kpa: float = Field(2.0, ge=0.0)
+    max_pressure_decay_rate_kpa_per_hr: float = Field(1.0, ge=0.0)
+
+
+class ValidatedThermalCalcResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    asset_id: str
+    ashrae_class: ASHRAEWaterClass
+    class_max_supply_temp_c: float
+    mean_coolant_temp_c: float
+    return_temp_c: float
+    coolant_cp_kj_per_kg_k: float
+    coolant_density_kg_per_l: float
+    required_flow_lpm: float
+    configured_flow_lpm: float
+    flow_margin_lpm: float
+    nominal_cdu_capacity_kw: float
+    available_redundant_capacity_kw: float
+    connected_load_kw: float
+    design_peak_load_kw: float
+    actual_operating_load_kw: float
+    redundant_margin_pct: float
+    total_system_dp_kpa: float
+    pump_head_margin_kpa: float
+    pump_head_margin_pct: float
+    pressure_decay_kpa: float
+    pressure_decay_rate_kpa_per_hr: float
+    checks: list[ThermalCheckRecord]
+    checks_failed: list[str]
+    status: str  # VERIFIED | FAILED
+    advisory_only: bool = True
+
+
+def calculate_validated_thermal(inp: ValidatedThermalCalcInput) -> ValidatedThermalCalcResult:
+    """v1.2 hardened liquid-cooling validation with temp-dependent fluid properties & procedure checks."""
+    class_limit_c = ASHRAE_CLASS_MAX_SUPPLY_TEMP_C[inp.ashrae_class]
+    return_temp_c = inp.supply_temp_c + inp.delta_t_c
+    mean_temp_c = inp.supply_temp_c + (inp.delta_t_c / 2.0)
+    cp = _water_cp_kj_per_kg_k(mean_temp_c)
+    rho = _water_density_kg_per_l(mean_temp_c)
+
+    mass_flow_kg_s = inp.design_peak_load_kw / (cp * inp.delta_t_c)
+    required_flow_lpm = (mass_flow_kg_s / rho) * 60.0
+    flow_margin_lpm = inp.configured_flow_lpm - required_flow_lpm
+    flow_ok = inp.configured_flow_lpm >= required_flow_lpm
+
+    temp_ok = inp.supply_temp_c <= class_limit_c
+    redundant_margin_pct = (
+        (inp.available_redundant_capacity_kw - inp.design_peak_load_kw)
+        / inp.available_redundant_capacity_kw
+    ) * 100.0
+    cap_ok = (
+        inp.available_redundant_capacity_kw >= inp.design_peak_load_kw
+        and redundant_margin_pct >= inp.min_capacity_margin_pct
+    )
+
+    total_dp_kpa = inp.loop_dp_kpa + inp.filter_dp_kpa + inp.fouling_allowance_kpa
+    pump_margin_kpa = inp.pump_head_at_required_flow_kpa - total_dp_kpa
+    pump_margin_pct = (pump_margin_kpa / inp.pump_head_at_required_flow_kpa) * 100.0
+    pump_ok = pump_margin_pct >= inp.min_pump_head_margin_pct
+
+    decay_kpa = inp.leak_test_initial_pressure_kpa - inp.leak_test_final_pressure_kpa
+    hold_hr = inp.hold_duration_min / 60.0
+    decay_rate_hr = decay_kpa / hold_hr
+    accuracy_ok = inp.instrument_accuracy_kpa <= inp.max_pressure_decay_kpa
+    leak_ok = (
+        inp.temp_stabilized
+        and accuracy_ok
+        and 0.0 <= decay_kpa <= inp.max_pressure_decay_kpa
+        and decay_rate_hr <= inp.max_pressure_decay_rate_kpa_per_hr
+    )
+
+    checks = [
+        ThermalCheckRecord(
+            check_name="ASHRAE_SUPPLY_ENVELOPE",
+            equation="T_supply <= T_class_max",
+            calculated_value=round(inp.supply_temp_c, 2),
+            limit_value=class_limit_c,
+            unit="degC",
+            passed=temp_ok,
+            classification="SYNTHETIC_DC001_SPEC",
+            assumptions=[f"ASHRAE class label {inp.ashrae_class.value} upper limit."],
+            notes=f"Return temperature {return_temp_c:.2f} degC (mean {mean_temp_c:.2f} degC).",
+        ),
+        ThermalCheckRecord(
+            check_name="FLOW_ENERGY_BALANCE",
+            equation="Q = m_dot * Cp(T_mean) * delta_T; configured_LPM >= required_LPM",
+            calculated_value=round(inp.configured_flow_lpm, 2),
+            limit_value=round(required_flow_lpm, 2),
+            unit="LPM",
+            passed=flow_ok,
+            classification="SYNTHETIC_DC001_SPEC",
+            assumptions=[
+                f"Pure-water approximation at T_mean={mean_temp_c:.1f} degC: Cp={cp:.4f} kJ/kg-K, rho={rho:.4f} kg/L.",
+                "Glycol-water mixtures require fluid-specific vendor tables.",
+            ],
+            notes=f"Flow margin: {flow_margin_lpm:+.2f} LPM for design peak {inp.design_peak_load_kw:.1f} kW.",
+        ),
+        ThermalCheckRecord(
+            check_name="CDU_REDUNDANT_CAPACITY",
+            equation="margin% = (avail_redundant_kW - design_peak_kW) / avail_redundant_kW * 100",
+            calculated_value=round(redundant_margin_pct, 2),
+            limit_value=round(inp.min_capacity_margin_pct, 2),
+            unit="%",
+            passed=cap_ok,
+            classification="SYNTHETIC_DC001_SPEC",
+            assumptions=[
+                f"Nominal CDU: {inp.nominal_cdu_capacity_kw:.1f} kW vs. N+1 available: {inp.available_redundant_capacity_kw:.1f} kW.",
+                f"Connected: {inp.connected_load_kw:.1f} kW | Design Peak: {inp.design_peak_load_kw:.1f} kW | Actual: {inp.actual_operating_load_kw:.1f} kW.",
+            ],
+            notes="Evaluated against post-failure N+1 CDU capacity.",
+        ),
+        ThermalCheckRecord(
+            check_name="HYDRAULIC_OPERATING_POINT",
+            equation="margin% = (pump_head - (loop_dp + filter_dp + fouling_dp)) / pump_head * 100",
+            calculated_value=round(pump_margin_pct, 2),
+            limit_value=round(inp.min_pump_head_margin_pct, 2),
+            unit="%",
+            passed=pump_ok,
+            classification="SYNTHETIC_DC001_SPEC",
+            assumptions=[
+                f"Total resistance = {inp.loop_dp_kpa:.1f} + {inp.filter_dp_kpa:.1f} + {inp.fouling_allowance_kpa:.1f} = {total_dp_kpa:.1f} kPa.",
+            ],
+            notes=f"Pump head margin at required flow: {pump_margin_kpa:+.2f} kPa.",
+        ),
+        ThermalCheckRecord(
+            check_name="LEAK_TEST_PROCEDURE",
+            equation="temp_stabilized AND gauge_acc<=max_decay AND 0<=delta_P<=max_decay AND rate<=max_rate",
+            calculated_value=round(decay_kpa, 3),
+            limit_value=round(inp.max_pressure_decay_kpa, 3),
+            unit="kPa",
+            passed=leak_ok,
+            classification="SYNTHETIC_DC001_SPEC",
+            assumptions=[
+                f"Procedure ID: {inp.test_procedure_id} ({inp.test_medium}).",
+                f"Temperature stabilized: {inp.temp_stabilized}; gauge accuracy: {inp.instrument_accuracy_kpa:.3f} kPa.",
+            ],
+            notes=(
+                "Fail-closed: thermal stabilization incomplete."
+                if not inp.temp_stabilized
+                else (
+                    "Fail-closed: gauge accuracy exceeds decay tolerance."
+                    if not accuracy_ok
+                    else f"Decay rate: {decay_rate_hr:.3f} kPa/hr over {inp.hold_duration_min:.0f} min."
+                )
+            ),
+        ),
+    ]
+
+    checks_failed = [c.check_name for c in checks if not c.passed]
+
+    return ValidatedThermalCalcResult(
+        asset_id=inp.asset_id,
+        ashrae_class=inp.ashrae_class,
+        class_max_supply_temp_c=round(class_limit_c, 2),
+        mean_coolant_temp_c=round(mean_temp_c, 2),
+        return_temp_c=round(return_temp_c, 2),
+        coolant_cp_kj_per_kg_k=round(cp, 4),
+        coolant_density_kg_per_l=round(rho, 4),
+        required_flow_lpm=round(required_flow_lpm, 2),
+        configured_flow_lpm=round(inp.configured_flow_lpm, 2),
+        flow_margin_lpm=round(flow_margin_lpm, 2),
+        nominal_cdu_capacity_kw=round(inp.nominal_cdu_capacity_kw, 2),
+        available_redundant_capacity_kw=round(inp.available_redundant_capacity_kw, 2),
+        connected_load_kw=round(inp.connected_load_kw, 2),
+        design_peak_load_kw=round(inp.design_peak_load_kw, 2),
+        actual_operating_load_kw=round(inp.actual_operating_load_kw, 2),
+        redundant_margin_pct=round(redundant_margin_pct, 2),
+        total_system_dp_kpa=round(total_dp_kpa, 2),
+        pump_head_margin_kpa=round(pump_margin_kpa, 2),
+        pump_head_margin_pct=round(pump_margin_pct, 2),
+        pressure_decay_kpa=round(decay_kpa, 3),
+        pressure_decay_rate_kpa_per_hr=round(decay_rate_hr, 3),
+        checks=checks,
+        checks_failed=checks_failed,
+        status="VERIFIED" if not checks_failed else "FAILED",
+        advisory_only=True,
+    )

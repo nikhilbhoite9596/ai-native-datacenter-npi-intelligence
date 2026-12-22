@@ -14,9 +14,14 @@ from app.engines.electrical import (
     AdvancedElectricalCalcResult,
     ElectricalCalcInput,
     ElectricalCalcResult,
+    ValidatedElectricalCalcInput,
+    ValidatedElectricalCalcResult,
     calculate_advanced_electrical,
     calculate_electrical_capacity,
+    calculate_validated_electrical,
 )
+from app.engines.gates import LifecycleGatesResponse, evaluate_lifecycle_gates
+from app.engines.mechanical import MechanicalOverview, evaluate_mechanical_systems
 from app.engines.npi import (
     ConfigBaselineConflict,
     NPIReadinessResponse,
@@ -37,8 +42,11 @@ from app.engines.thermal import (
     AdvancedThermalCalcResult,
     ThermalCalcInput,
     ThermalCalcResult,
+    ValidatedThermalCalcInput,
+    ValidatedThermalCalcResult,
     calculate_advanced_thermal,
     calculate_thermal_envelope,
+    calculate_validated_thermal,
 )
 from app.governance.policy import evaluate_human_approval
 from app.schemas.contracts import (
@@ -203,6 +211,13 @@ def run_electrical_calc_advanced(
     return calculate_advanced_electrical(payload)
 
 
+@router.post("/calculations/electrical/validated", response_model=ValidatedElectricalCalcResult)
+def run_electrical_calc_validated(
+    payload: ValidatedElectricalCalcInput,
+) -> ValidatedElectricalCalcResult:
+    return calculate_validated_electrical(payload)
+
+
 @router.post("/calculations/thermal", response_model=ThermalCalcResult)
 def run_thermal_calc(payload: ThermalCalcInput) -> ThermalCalcResult:
     return calculate_thermal_envelope(payload)
@@ -213,6 +228,29 @@ def run_thermal_calc_advanced(
     payload: AdvancedThermalCalcInput,
 ) -> AdvancedThermalCalcResult:
     return calculate_advanced_thermal(payload)
+
+
+@router.post("/calculations/thermal/validated", response_model=ValidatedThermalCalcResult)
+def run_thermal_calc_validated(
+    payload: ValidatedThermalCalcInput,
+) -> ValidatedThermalCalcResult:
+    return calculate_validated_thermal(payload)
+
+
+@router.get("/projects/{project_id}/mechanical", response_model=MechanicalOverview)
+def get_mechanical_overview(
+    project_id: str, repo: DataRepository = Depends(get_repo)
+) -> MechanicalOverview:
+    return evaluate_mechanical_systems(_require_project(repo, project_id))
+
+
+@router.get("/projects/{project_id}/gates", response_model=LifecycleGatesResponse)
+def get_lifecycle_gates(
+    project_id: str, repo: DataRepository = Depends(get_repo)
+) -> LifecycleGatesResponse:
+    project = _require_project(repo, project_id)
+    audit_count = len(repo.list_audit_events(project_id))
+    return evaluate_lifecycle_gates(project, audit_event_count=audit_count)
 
 
 @router.get("/projects/{project_id}/commissioning", response_model=CommissioningOverview)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -69,6 +70,12 @@ class Supplier(BaseModel):
     qualification_status: SupplierStatus
     open_ncr_count: int = Field(0, ge=0)
     quality_score: float = Field(..., ge=0.0, le=100.0)
+    # v1.2 supplier quality expansion (backward-compatible defaults)
+    capa_open_count: int = Field(0, ge=0)
+    capa_overdue_count: int = Field(0, ge=0)
+    on_time_delivery_pct: float = Field(100.0, ge=0.0, le=100.0)
+    technical_compliance_score: float = Field(100.0, ge=0.0, le=100.0)
+    qualified_equipment_types: list[str] = Field(default_factory=list)
 
 
 class Asset(BaseModel):
@@ -179,6 +186,10 @@ class ProjectCreate(BaseModel):
     evidence: list[EvidenceArtifact] = Field(default_factory=list)
     risks: list[RiskRecord] = Field(default_factory=list)
     deficiencies: list[Deficiency] = Field(default_factory=list)
+    # v1.2 extensions (backward-compatible defaults)
+    mechanical_equipment: list[dict[str, Any]] = Field(default_factory=list)
+    witness_records: list[dict[str, Any]] = Field(default_factory=list)
+    retest_records: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class ProjectSummary(BaseModel):
