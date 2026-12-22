@@ -97,6 +97,8 @@ class AdvancedElectricalCalcResult(BaseModel):
     passes_busbar_ampacity: bool
     checks_failed: list[str]
     status: str  # VERIFIED | FAILED
+    engine_version: str = "1.4.0-validated"
+    calculation_provenance: str = "deterministic-backend-v1.4"
     advisory_only: bool = True
 
 
@@ -241,14 +243,14 @@ class ValidatedElectricalCalcInput(BaseModel):
     isc_il_ratio: float = Field(..., gt=0.0)
     voltage_thd_pct: float = Field(..., ge=0.0, le=100.0)
     current_tdd_pct: float = Field(..., ge=0.0, le=100.0)
-    # Fault current & study completeness
+    # Fault current & study completeness (fail-closed: default False)
     available_fault_current_ka: float = Field(..., gt=0.0)
     switchgear_aic_rating_ka: float = Field(..., gt=0.0)
     project_reserve_margin_pct: float = Field(10.0, ge=0.0, le=50.0)
-    short_time_withstand_verified: bool = True
-    peak_withstand_verified: bool = True
-    coordination_study_verified: bool = True
-    arc_flash_study_verified: bool = True
+    short_time_withstand_verified: bool = False
+    peak_withstand_verified: bool = False
+    coordination_study_verified: bool = False
+    arc_flash_study_verified: bool = False
     # Busbar derating
     ambient_temp_c: float = Field(40.0, ge=-20.0, le=75.0)
     busbar_rated_temp_c: float = Field(40.0, gt=0.0, le=75.0)
@@ -286,6 +288,8 @@ class ValidatedElectricalCalcResult(BaseModel):
     checks: list[CalculationCheckRecord]
     checks_failed: list[str]
     status: str  # VERIFIED | FAILED
+    engine_version: str = "1.4.0-validated"
+    calculation_provenance: str = "deterministic-backend-v1.4"
     advisory_only: bool = True
 
 

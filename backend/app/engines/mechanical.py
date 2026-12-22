@@ -7,12 +7,15 @@ vibration assessment (mm/s RMS vs. synthetic ISO-style project limit), and SHA-2
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain.enums import GateStatus, VerificationStatus
 from app.schemas.contracts import ProjectCreate
+
+_SHA256_HEX_RE = re.compile(r"^[a-f0-9]{64}$")
 
 
 class MechanicalEquipmentRecord(BaseModel):
@@ -125,16 +128,26 @@ def evaluate_mechanical_systems(
             )
 
         verified_evd = 0
-        for idx, eid in enumerate(rec.evidence_ids):
-            expected_hash = evd_hashes.get(eid)
-            if expected_hash is None:
-                reasons.append(f"Referenced evidence '{eid}' not found in project registry.")
-            elif idx < len(rec.evidence_sha256s) and rec.evidence_sha256s[idx] != expected_hash:
-                reasons.append(f"SHA-256 mismatch for evidence '{eid}'.")
-            else:
-                verified_evd += 1
         if not rec.evidence_ids:
             reasons.append("No SHA-256 evidence artifact linked.")
+        elif len(rec.evidence_ids) != len(rec.evidence_sha256s):
+            reasons.append(
+                f"Evidence ID count ({len(rec.evidence_ids)}) does not match "
+                f"SHA-256 hash count ({len(rec.evidence_sha256s)})."
+            )
+        else:
+            for eid, provided_hash in zip(rec.evidence_ids, rec.evidence_sha256s, strict=True):
+                expected_hash = evd_hashes.get(eid)
+                if not _SHA256_HEX_RE.match(provided_hash or ""):
+                    reasons.append(
+                        f"Malformed SHA-256 hash for evidence '{eid}' (must be 64 lowercase hex chars)."
+                    )
+                elif expected_hash is None:
+                    reasons.append(f"Referenced evidence '{eid}' not found in project registry.")
+                elif provided_hash != expected_hash:
+                    reasons.append(f"SHA-256 mismatch for evidence '{eid}'.")
+                else:
+                    verified_evd += 1
 
         gate = (
             GateStatus.CRITICAL_BLOCK

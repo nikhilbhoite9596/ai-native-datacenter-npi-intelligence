@@ -199,12 +199,16 @@ def get_supplier_evidence_assessment(
     return evaluate_suppliers_and_evidence(_require_project(repo, project_id))
 
 
-@router.post("/calculations/electrical", response_model=ElectricalCalcResult)
+@router.post("/calculations/electrical", response_model=ElectricalCalcResult, deprecated=True)
 def run_electrical_calc(payload: ElectricalCalcInput) -> ElectricalCalcResult:
     return calculate_electrical_capacity(payload)
 
 
-@router.post("/calculations/electrical/advanced", response_model=AdvancedElectricalCalcResult)
+@router.post(
+    "/calculations/electrical/advanced",
+    response_model=AdvancedElectricalCalcResult,
+    deprecated=True,
+)
 def run_electrical_calc_advanced(
     payload: AdvancedElectricalCalcInput,
 ) -> AdvancedElectricalCalcResult:
@@ -218,12 +222,16 @@ def run_electrical_calc_validated(
     return calculate_validated_electrical(payload)
 
 
-@router.post("/calculations/thermal", response_model=ThermalCalcResult)
+@router.post("/calculations/thermal", response_model=ThermalCalcResult, deprecated=True)
 def run_thermal_calc(payload: ThermalCalcInput) -> ThermalCalcResult:
     return calculate_thermal_envelope(payload)
 
 
-@router.post("/calculations/thermal/advanced", response_model=AdvancedThermalCalcResult)
+@router.post(
+    "/calculations/thermal/advanced",
+    response_model=AdvancedThermalCalcResult,
+    deprecated=True,
+)
 def run_thermal_calc_advanced(
     payload: AdvancedThermalCalcInput,
 ) -> AdvancedThermalCalcResult:

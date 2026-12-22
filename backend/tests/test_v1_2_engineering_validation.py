@@ -358,7 +358,7 @@ def test_v1_2_hydraulic_fouling_allowance_causes_fail() -> None:
         ValidatedThermalCalcInput(**_val_thermal(fouling_allowance_kpa=55.0))
     )
     assert res.total_system_dp_kpa == 185.0
-    assert "HYDRAULIC_OPERATING_POINT" in res.checks_failed
+    assert "PRESSURE_HEAD_MARGIN_ASSESSMENT" in res.checks_failed
 
 
 @pytest.mark.parametrize(

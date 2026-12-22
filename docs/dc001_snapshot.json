@@ -1,6 +1,6 @@
 {
   "schema_version": "1.1",
-  "generated_at": "2026-12-22T01:36:31.181932+00:00",
+  "generated_at": "2026-12-22T02:32:04.920098+00:00",
   "project": {
     "project_id": "DC-001",
     "name": "Project DC-001: Hyperscale AI Facility Readiness (Synthetic)",
@@ -359,7 +359,7 @@
   },
   "readiness": {
     "project_id": "DC-001",
-    "evaluated_at": "2026-12-22T01:36:31.181932Z",
+    "evaluated_at": "2026-12-22T02:32:04.920098Z",
     "overall_gate_status": "CRITICAL_BLOCK",
     "assets_evaluated": 4,
     "assets_blocked": 4,
@@ -714,7 +714,7 @@
   },
   "npi_readiness": {
     "project_id": "DC-001",
-    "evaluated_at": "2026-12-22T01:36:31.181932Z",
+    "evaluated_at": "2026-12-22T02:32:04.920098Z",
     "overall_npi_score": 42.5,
     "overall_gate_status": "CRITICAL_BLOCK",
     "asset_scores": [
@@ -909,7 +909,7 @@
   },
   "commissioning": {
     "project_id": "DC-001",
-    "evaluated_at": "2026-12-22T01:36:31.181932Z",
+    "evaluated_at": "2026-12-22T02:32:04.920098Z",
     "level_distribution": {
       "L1_FAT": 0,
       "L2_RECEIPT": 0,
@@ -1037,7 +1037,7 @@
   },
   "mechanical": {
     "project_id": "DC-001",
-    "evaluated_at": "2026-12-22T01:36:31.181932Z",
+    "evaluated_at": "2026-12-22T02:32:04.920098Z",
     "equipment_count": 4,
     "equipment_blocked": 1,
     "overall_gate_status": "CRITICAL_BLOCK",
@@ -1109,7 +1109,7 @@
   },
   "lifecycle_gates": {
     "project_id": "DC-001",
-    "evaluated_at": "2026-12-22T01:36:31.181932Z",
+    "evaluated_at": "2026-12-22T02:32:04.920098Z",
     "current_gate": "G1",
     "overall_gate_status": "CRITICAL_BLOCK",
     "gates": [
@@ -1471,7 +1471,7 @@
     "project_id": "DC-001",
     "orchestrator": "NPI Intelligence Orchestrator",
     "execution_mode": "deterministic-grounded-local",
-    "evaluated_at": "2026-12-22T01:36:31.184382Z",
+    "evaluated_at": "2026-12-22T02:32:04.923639Z",
     "deterministic_gate_status": "CRITICAL_BLOCK",
     "executive_brief": "Program DC-001 is currently CRITICAL_BLOCK (4/4 assets blocked; NPI score 42.5/100). All findings are grounded in deterministic checks and require authenticated human sign-off for any controlled gate progression.",
     "specialist_outputs": [

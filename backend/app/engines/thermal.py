@@ -108,6 +108,8 @@ class AdvancedThermalCalcResult(BaseModel):
     passes_leak_test: bool
     checks_failed: list[str]
     status: str  # VERIFIED | FAILED
+    engine_version: str = "1.4.0-validated"
+    calculation_provenance: str = "deterministic-backend-v1.4"
     advisory_only: bool = True
 
 
@@ -223,10 +225,10 @@ class ValidatedThermalCalcInput(BaseModel):
     fouling_allowance_kpa: float = Field(..., ge=0.0)
     pump_head_at_required_flow_kpa: float = Field(..., gt=0.0)
     min_pump_head_margin_pct: float = Field(15.0, ge=0.0, le=50.0)
-    # Procedure-backed leak test
+    # Procedure-backed leak test (fail-closed: temp_stabilized defaults to False)
     test_procedure_id: str = Field(..., min_length=1)
     test_medium: str = Field("HYDROSTATIC", pattern="^(HYDROSTATIC|PNEUMATIC)$")
-    temp_stabilized: bool = True
+    temp_stabilized: bool = False
     instrument_accuracy_kpa: float = Field(..., ge=0.0)
     leak_test_initial_pressure_kpa: float = Field(..., gt=0.0)
     leak_test_final_pressure_kpa: float = Field(..., ge=0.0)
@@ -262,6 +264,8 @@ class ValidatedThermalCalcResult(BaseModel):
     checks: list[ThermalCheckRecord]
     checks_failed: list[str]
     status: str  # VERIFIED | FAILED
+    engine_version: str = "1.4.0-validated"
+    calculation_provenance: str = "deterministic-backend-v1.4"
     advisory_only: bool = True
 
 
@@ -326,7 +330,7 @@ def calculate_validated_thermal(inp: ValidatedThermalCalcInput) -> ValidatedTher
             classification="SYNTHETIC_DC001_SPEC",
             assumptions=[
                 f"Pure-water approximation at T_mean={mean_temp_c:.1f} degC: Cp={cp:.4f} kJ/kg-K, rho={rho:.4f} kg/L.",
-                "Glycol-water mixtures require fluid-specific vendor tables.",
+                "WARNING: Pure-water model only — glycol/PG mixtures require fluid-specific vendor property tables.",
             ],
             notes=f"Flow margin: {flow_margin_lpm:+.2f} LPM for design peak {inp.design_peak_load_kw:.1f} kW.",
         ),
@@ -345,7 +349,7 @@ def calculate_validated_thermal(inp: ValidatedThermalCalcInput) -> ValidatedTher
             notes="Evaluated against post-failure N+1 CDU capacity.",
         ),
         ThermalCheckRecord(
-            check_name="HYDRAULIC_OPERATING_POINT",
+            check_name="PRESSURE_HEAD_MARGIN_ASSESSMENT",
             equation="margin% = (pump_head - (loop_dp + filter_dp + fouling_dp)) / pump_head * 100",
             calculated_value=round(pump_margin_pct, 2),
             limit_value=round(inp.min_pump_head_margin_pct, 2),
@@ -354,8 +358,9 @@ def calculate_validated_thermal(inp: ValidatedThermalCalcInput) -> ValidatedTher
             classification="SYNTHETIC_DC001_SPEC",
             assumptions=[
                 f"Total resistance = {inp.loop_dp_kpa:.1f} + {inp.filter_dp_kpa:.1f} + {inp.fouling_allowance_kpa:.1f} = {total_dp_kpa:.1f} kPa.",
+                "Pressure-Head Margin Assessment only — NOT a full pump-curve operating-point intersection or NPSH check.",
             ],
-            notes=f"Pump head margin at required flow: {pump_margin_kpa:+.2f} kPa.",
+            notes=f"Available pressure-head margin: {pump_margin_kpa:+.2f} kPa (verify OEM pump curve).",
         ),
         ThermalCheckRecord(
             check_name="LEAK_TEST_PROCEDURE",

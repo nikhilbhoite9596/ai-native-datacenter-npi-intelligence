@@ -131,4 +131,7 @@ def test_phase7_dashboard_serves_live_ui() -> None:
     r = client.get("/")
     assert r.status_code == 200
     assert "DataCenter IQ" in r.text
-    assert "/api/v1/projects/DC-001/npi/readiness" in r.text
+    assert "assets/app.js" in r.text
+    assert client.get("/assets/app.js").status_code == 200
+    assert client.get("/assets/tokens.css").status_code == 200
+    assert client.get("/dc001_snapshot.json").status_code == 200

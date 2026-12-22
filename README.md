@@ -18,7 +18,12 @@
 - **Advanced Electrical Engine (`POST /api/v1/calculations/electrical/advanced`)**: Extends N+1 capacity checks with IEEE 519 synthetic harmonic limits (`V_THD <= 3.0%`, `I_TDD <= 5.0%`), short-circuit AIC interrupting margin (`>= 15%`), and ambient temperature busbar derating. Preserves legacy `POST /api/v1/calculations/electrical`.
 - **Advanced Thermal & Liquid-Cooling Engine (`POST /api/v1/calculations/thermal/advanced`)**: Extends flow/ΔT/capacity envelope checks with selectable ASHRAE liquid-cooling classes (`W17`, `W27`, `W32`, `W45`), CDU secondary-loop ΔP vs. pump head margin (`kPa`), and hydrostatic/pneumatic leak-test pressure-decay checks. Preserves legacy `POST /api/v1/calculations/thermal`.
 - **Live OpenAI Agent Mode & Hardened Critic (`backend/app/agents/orchestrator.py`)**: Uses `deterministic-grounded-local` by default when `OPENAI_API_KEY` is unset, optionally switches to `openai-grounded-live` with strict timeout and typed Pydantic parsing when configured (with automatic deterministic fallback), and scans evidence `title`, `description`, and `raw_content` for multi-line, case-varied, and role-spoofing prompt-injection payloads with zero gate overrides.
-- **Automated Verification**: `ruff check app tests` (`All checks passed!`) and `pytest -v` (**135 passed**, including 122 parametrized engineering, adversarial governance, prompt-injection, OpenAI fallback, API contract, multi-project isolation, and audit reproducibility evals).
+- **Automated Verification**: `ruff check app tests` (`All checks passed!`) and `pytest -v` (**169 passed** across core readiness, NPI, supplier CAPA, mechanical, G0–G6 lifecycle gates, v1.1 eval suite, v1.2 engineering validation, and v1.4 fail-closed/integration tests).
+
+## v1.4.0 Engineering Integrity & Full-Stack Integration
+
+- **Fail-Closed Defaults (`E-01`, `T-01`, `M-01`, `E-02`):** Electrical study-completeness flags and thermal leak-test `temp_stabilized` default to `False`; Mechanical enforces strict 64-hex SHA-256 array parity; legacy calc routes marked `deprecated=True` in OpenAPI while remaining backward-compatible; validated endpoints emit `engine_version: "1.4.0-validated"`.
+- **Dual-Mode Frontend ↔ FastAPI Integration:** FastAPI serves `docs/index.html` and `docs/assets/` directly at `/` and `/assets`. In `LIVE_API` mode, the UI executes validated backend calcs, persists approvals/audit events, and supports live evidence ingestion. In `STATIC_DEMO` mode (GitHub Pages), it displays `STATIC SNAPSHOT MODE (GitHub Pages)` and runs exact v1.4 formula-parity JS fallback calculations.
 
 ## Quick Start (Windows PowerShell)
 

@@ -1,4 +1,4 @@
-# DataCenter IQ — Enterprise Design System (v1.3)
+# DataCenter IQ — Enterprise Design System (v1.4.0)
 
 ## 1. Visual Principles
 - **Calm Engineering Precision:** Neutral deep-navy/charcoal surfaces with crisp 1px borders; no heavy drop shadows, neon glows, or decorative gradients.
@@ -19,6 +19,7 @@
 | `--text-primary` | `#F1F5F9` | Primary headings & data values |
 | `--text-secondary` | `#CBD5E1` | Body prose & table cells |
 | `--text-muted` | `#94A3B8` | Metadata, labels, captions |
+| `--text-dim` | `#94A3B8` | WCAG AA-compliant secondary text (raised from `#64748B` in v1.4.0) |
 | `--accent-primary` | `#2563EB` | Active controls, primary buttons |
 | `--accent-cyan` | `#06B6D4` | Engineering flow lines, active links |
 | `--status-ok` | `#10B981` | `VERIFIED`, `QUALIFIED`, `ELIGIBLE_FOR_HUMAN_APPROVAL` |
