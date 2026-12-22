@@ -1,5 +1,7 @@
 # DataCenter IQ
 
+**Live Interactive Workbench (GitHub Pages):** [https://nikhilbhoite9596.github.io/ai-native-datacenter-npi-intelligence/](https://nikhilbhoite9596.github.io/ai-native-datacenter-npi-intelligence/)
+
 **AI-Native Data Center NPI & Infrastructure Intelligence** — a modular-monolith engineering platform combining deterministic calculations, structured commissioning workflows, evidence traceability, risk management, fail-closed governance, and orchestrated AI analysis.
 
 ## Phase 0 Foundation (Implemented & Verified)
