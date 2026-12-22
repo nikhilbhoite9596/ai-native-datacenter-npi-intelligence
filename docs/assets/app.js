@@ -200,15 +200,15 @@
       paper_bgcolor: "transparent",
       plot_bgcolor: "transparent",
       font: { color: textCol, family: "Inter, sans-serif", size: 11.5 },
-      margin: extraMargin || { t: 28, l: 48, r: 24, b: 54 },
+      margin: extraMargin || { t: 28, l: 48, r: 22, b: 56 },
       gridColor: gridCol,
       annotations: [
         {
           text: "© Nikhil Bhoite · DataCenter IQ",
-          xref: "paper", yref: "paper", x: 1, y: 0,
+          xref: "paper", yref: "paper", x: 0.99, y: 0,
           xanchor: "right", yanchor: "bottom", showarrow: false,
           font: { family: "JetBrains Mono", size: 9, color: wmCol },
-          yshift: -36,
+          yshift: -38,
         },
       ],
     };
@@ -572,7 +572,7 @@
         <button class="kpi-card ${live.openCrit === 0 ? "ok" : "danger"}" onclick="DCIQ.navigate('cx-deficiencies')">
           <div class="kpi-label">Open Critical Items</div>
           <div class="kpi-value">${live.openCrit}</div>
-          <div class="kpi-meta">Actionable launch blockers →</div>
+          <div class="kpi-meta">${state.snapshot.open_items.length - state.snapshot.open_items.filter((i) => i.severity === "CRITICAL").length} Major also tracked below →</div>
         </button>
         <button class="kpi-card ${live.blocked === 0 ? "ok" : "danger"}" onclick="DCIQ.navigate('cx-handover')">
           <div class="kpi-label">Handover Gate</div>
@@ -698,7 +698,11 @@
         <div class="card">
           <div class="card-head">
             <h2 class="card-title">${icon("alert-octagon")} Critical Engineering Attention</h2>
-            <span class="pill pill-danger">${attentionRows.length} items</span>
+            <span class="pill pill-danger">${(() => {
+              const c = attentionRows.filter((i) => i.severity === "CRITICAL").length;
+              const m = attentionRows.length - c;
+              return `${c} Critical${m ? ` + ${m} Major` : ""} (${attentionRows.length} Total)`;
+            })()}</span>
           </div>
           <div class="table-toolbar">
             <input type="text" placeholder="Filter blockers…" style="max-width:200px; height:29px;" value="${esc(state.tableFilters.attention)}" oninput="DCIQ.setFilter('attention', this.value)" />
@@ -721,8 +725,8 @@
               <tbody>
                 ${attentionRows.length ? attentionRows.map((i) => `
                   <tr>
-                    <td><code class="mono">${esc(i.item_id)}</code></td>
-                    <td><button class="btn-ghost btn-sm" onclick="DCIQ.openAssetDetail('${esc(i.asset_id)}')">${esc(i.asset_id)}</button></td>
+                    <td class="mono"><code class="mono nowrap-id">${esc(i.item_id)}</code></td>
+                    <td class="mono"><button class="btn-ghost btn-sm nowrap-id" onclick="DCIQ.openAssetDetail('${esc(i.asset_id)}')">${esc(i.asset_id)}</button></td>
                     <td><span class="pill ${state.remed[i.asset_id] ? "pill-ok" : pillClassForStatus(i.severity)}">${state.remed[i.asset_id] ? "SIM-CLEAR" : esc(i.severity)}</span></td>
                     <td>${esc(i.description)}</td>
                   </tr>
@@ -1251,9 +1255,10 @@
   function renderCommissioning() {
     const cx = state.snapshot.commissioning;
     const live = getOverallLive();
+    const f = (id) => (state.view === id ? "focused" : "");
     return `
       ${pageHead("Commissioning (Separate from Governance)", "L1–L5 Commissioning & Handover", `Witness records: ${cx.witness_record_count} · Retest records: ${cx.retest_record_count} · Open deficiencies: ${cx.total_open_deficiencies}.`, `<span class="pill ${live.blocked === 0 ? "pill-ok" : "pill-danger"}">${live.blocked === 0 ? "HANDOVER ELIGIBLE" : "HANDOVER BLOCKED"}</span>`)}
-      <div class="cx-strip">
+      <div id="cx-sec-plans" class="cx-strip cx-focus-card ${f("cx-plans")}">
         ${cx.gate_definitions.map((g) => `
           <div class="stage-tile ${g.cx_level === "L1_FAT" || g.cx_level === "L2_RECEIPT" ? "ok" : "warn"}">
             <div class="stage-code">${esc(g.cx_level)}</div>
@@ -1262,14 +1267,18 @@
             <div style="font-size:11px; color:var(--text-secondary); margin-top:4px;">${esc(g.exit_criteria)}</div>
           </div>`).join("")}
       </div>
+      <div id="cx-sec-testing" class="card cx-focus-card ${f("cx-testing")}">
+        <div class="card-head"><h2 class="card-title">${icon("flask-conical")} Witnessed Testing &amp; Retests</h2><span class="pill pill-info">${cx.witness_record_count} Witness · ${cx.retest_record_count} Retest</span></div>
+        <div class="kv-row"><span><strong>Level Distribution (DC-001)</strong></span><span class="mono">${Object.entries(cx.level_distribution).map(([k, v]) => `${k}: ${v}`).join(" · ")}</span></div>
+      </div>
       <div class="grid-2">
-        <div class="card"><div class="card-head"><h2 class="card-title">${icon("alert-triangle")} Deficiencies</h2></div>
+        <div id="cx-sec-deficiencies" class="card cx-focus-card ${f("cx-deficiencies")}"><div class="card-head"><h2 class="card-title">${icon("alert-triangle")} Deficiencies</h2></div>
           <div class="table-wrap"><table><thead><tr><th>ID</th><th>Asset</th><th>Severity</th><th>Description</th><th>Status</th></tr></thead><tbody>
             ${state.snapshot.project.deficiencies.map((d) => `<tr><td class="mono">${esc(d.deficiency_id)}</td><td class="mono">${esc(d.asset_id)}</td><td><span class="pill pill-danger">${esc(d.severity)}</span></td><td>${esc(d.description)}</td><td><span class="pill ${state.remed[d.asset_id] ? "pill-ok" : "pill-danger"}">${state.remed[d.asset_id] ? "SIM-CLOSED" : esc(d.status)}</span></td></tr>`).join("")}
           </tbody></table></div>
         </div>
-        <div class="card"><div class="card-head"><h2 class="card-title">${icon("check-circle-2")} Operational Handover Checklist</h2></div>
-          ${cx.handover_checklist.map((h) => `<div class="kv-row"><span><code class="mono">${esc(h.item_id)}</code> ${esc(h.description)}</span><span class="pill ${h.complete || live.blocked === 0 ? "pill-ok" : "pill-danger"}">${h.complete || live.blocked === 0 ? "COMPLETE" : "PENDING"}</span></div>`).join("")}
+        <div id="cx-sec-handover" class="card cx-focus-card ${f("cx-handover")}"><div class="card-head"><h2 class="card-title">${icon("check-circle-2")} Operational Handover Checklist</h2></div>
+          ${cx.handover_checklist.map((h) => `<div class="kv-row"><span><code class="mono nowrap-id">${esc(h.item_id)}</code> ${esc(h.description)}</span><span class="pill ${h.complete || live.blocked === 0 ? "pill-ok" : "pill-danger"}">${h.complete || live.blocked === 0 ? "COMPLETE" : "PENDING"}</span></div>`).join("")}
         </div>
       </div>
     `;
@@ -1341,7 +1350,7 @@
 
     if (state.view === "mission-control") {
       const live = getOverallLive();
-      const baseNpi = getThemePlotlyBase({ t: 24, l: 44, r: 18, b: 52 });
+      const baseNpi = getThemePlotlyBase({ t: 24, l: 44, r: 22, b: 56 });
       Plotly.react("plot-mc-npi", [{
         x: live.states.map((a) => a.asset_id),
         y: live.states.map((a) => a.score),
@@ -1461,6 +1470,12 @@
     }
     refreshIcons();
     renderPlots();
+    const cxMap = { "cx-plans": "cx-sec-plans", "cx-testing": "cx-sec-testing", "cx-deficiencies": "cx-sec-deficiencies", "cx-handover": "cx-sec-handover" };
+    if (cxMap[state.view]) {
+      setTimeout(() => {
+        document.getElementById(cxMap[state.view])?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 40);
+    }
   }
 
   /* ---------------- Public Actions API ---------------- */
