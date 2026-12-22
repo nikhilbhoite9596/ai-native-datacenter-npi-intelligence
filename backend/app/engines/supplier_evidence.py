@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import hashlib
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import UTC, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -61,7 +60,7 @@ class EvidenceIngestRequest(BaseModel):
     supplier_id: str = Field(..., min_length=1)
     raw_content: str = Field(..., min_length=1)
     is_complete: bool = True
-    calibration_valid_until: Optional[datetime] = None
+    calibration_valid_until: datetime | None = None
 
 
 def evaluate_suppliers_and_evidence(project: ProjectCreate) -> SupplierEvidenceSummary:
@@ -152,7 +151,7 @@ def build_ingested_artifact(req: EvidenceIngestRequest) -> EvidenceArtifact:
         spec_revision=req.spec_revision,
         supplier_id=req.supplier_id,
         sha256=digest,
-        submitted_at=datetime.now(timezone.utc),
+        submitted_at=datetime.now(UTC),
         calibration_valid_until=req.calibration_valid_until,
         is_complete=req.is_complete,
         measurements=[],

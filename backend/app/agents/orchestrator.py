@@ -8,7 +8,7 @@ Supports offline deterministic synthesis when OPENAI_API_KEY is unset.
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -112,7 +112,7 @@ def run_independent_critic(
 
 
 def run_orchestrated_analysis(project: ProjectCreate) -> OrchestratedAnalysisResponse:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     readiness = evaluate_project_readiness(project, now)
     npi = evaluate_npi_readiness(project, now)
     sup_evd = evaluate_suppliers_and_evidence(project)

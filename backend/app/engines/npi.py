@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import UTC, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -48,7 +47,7 @@ class OpenItem(BaseModel):
     severity: Severity
     owner_role: str
     description: str
-    due_days: Optional[int] = None
+    due_days: int | None = None
     status: ActionStatus = ActionStatus.OPEN
 
 
@@ -129,13 +128,13 @@ def detect_config_conflicts(project: ProjectCreate) -> list[ConfigBaselineConfli
 
 def collect_open_items(
     project: ProjectCreate,
-    evaluation_time: Optional[datetime] = None,
+    evaluation_time: datetime | None = None,
 ) -> list[OpenItem]:
     """Aggregate and prioritize open actions from findings and commissioning deficiencies."""
     eval_time = (
-        evaluation_time.astimezone(timezone.utc)
+        evaluation_time.astimezone(UTC)
         if evaluation_time is not None
-        else datetime.now(timezone.utc)
+        else datetime.now(UTC)
     )
     items: list[OpenItem] = []
 
@@ -177,13 +176,13 @@ def collect_open_items(
 
 def evaluate_npi_readiness(
     project: ProjectCreate,
-    evaluation_time: Optional[datetime] = None,
+    evaluation_time: datetime | None = None,
 ) -> NPIReadinessResponse:
     """Compute weighted deterministic NPI readiness scores while honoring fail-closed gates."""
     eval_time = (
-        evaluation_time.astimezone(timezone.utc)
+        evaluation_time.astimezone(UTC)
         if evaluation_time is not None
-        else datetime.now(timezone.utc)
+        else datetime.now(UTC)
     )
     suppliers = {s.supplier_id: s for s in project.suppliers}
     conflicts = detect_config_conflicts(project)

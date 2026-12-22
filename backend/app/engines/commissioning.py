@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import UTC, datetime
 
 from pydantic import BaseModel, ConfigDict
 
@@ -47,12 +46,12 @@ class CommissioningOverview(BaseModel):
 
 def evaluate_commissioning(
     project: ProjectCreate,
-    evaluation_time: Optional[datetime] = None,
+    evaluation_time: datetime | None = None,
 ) -> CommissioningOverview:
     eval_time = (
-        evaluation_time.astimezone(timezone.utc)
+        evaluation_time.astimezone(UTC)
         if evaluation_time is not None
-        else datetime.now(timezone.utc)
+        else datetime.now(UTC)
     )
     level_dist = {lvl.value: 0 for lvl in _LEVEL_ORDER}
     statuses: list[AssetCommissioningStatus] = []

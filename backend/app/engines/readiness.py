@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import UTC, datetime
 
 from app.domain.enums import (
     ActionStatus,
@@ -21,7 +20,6 @@ from app.schemas.contracts import (
     Finding,
     ProjectCreate,
     ProjectReadinessResponse,
-    Requirement,
     RequirementEvaluation,
 )
 
@@ -67,8 +65,8 @@ def evaluate_asset(
         owner_role: str,
         action_desc: str,
         due_days: int,
-        evd_refs: Optional[list[str]] = None,
-        evd_hashes: Optional[list[str]] = None,
+        evd_refs: list[str] | None = None,
+        evd_hashes: list[str] | None = None,
     ) -> None:
         nonlocal f_idx, a_idx, overall_gate
         f_idx += 1
@@ -348,12 +346,12 @@ def evaluate_asset(
 
 def evaluate_project_readiness(
     project: ProjectCreate,
-    evaluation_time: Optional[datetime] = None,
+    evaluation_time: datetime | None = None,
 ) -> ProjectReadinessResponse:
     eval_time = (
-        evaluation_time.astimezone(timezone.utc)
+        evaluation_time.astimezone(UTC)
         if evaluation_time is not None
-        else datetime.now(timezone.utc)
+        else datetime.now(UTC)
     )
     reports = [evaluate_asset(project, asset, eval_time) for asset in project.assets]
     overall = GateStatus.ELIGIBLE_FOR_HUMAN_APPROVAL

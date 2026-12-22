@@ -5,9 +5,8 @@ from __future__ import annotations
 import json
 import sqlite3
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Optional
 
 from app.schemas.contracts import (
     ApprovalRequest,
@@ -33,7 +32,7 @@ class DataRepository:
         self._conn.close()
 
     def upsert_project(self, project: ProjectCreate) -> ProjectSummary:
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         payload = project.model_dump_json()
         self._conn.execute(
             """
@@ -68,7 +67,7 @@ class DataRepository:
             for r in rows
         ]
 
-    def get_project(self, project_id: str) -> Optional[ProjectCreate]:
+    def get_project(self, project_id: str) -> ProjectCreate | None:
         row = self._conn.execute(
             "SELECT payload_json FROM projects WHERE project_id = ?", (project_id,)
         ).fetchone()
@@ -85,7 +84,7 @@ class DataRepository:
         reason: str,
         gate_status_at_decision: str,
     ) -> ApprovalResult:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         approval_id = f"APR-{uuid.uuid4().hex[:8].upper()}"
         self._conn.execute(
             """
@@ -139,7 +138,7 @@ class DataRepository:
         outcome: str,
         details: str,
     ) -> AuditEvent:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         event_id = f"AUD-{uuid.uuid4().hex[:8].upper()}"
         self._conn.execute(
             """

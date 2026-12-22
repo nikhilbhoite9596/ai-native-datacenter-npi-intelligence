@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
 
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
@@ -16,8 +15,8 @@ DASHBOARD_PATH = Path(__file__).resolve().parent / "ui" / "dashboard.html"
 
 
 def create_app(
-    db_path: Optional[str] = None,
-    seed_path: Optional[Path] = None,
+    db_path: str | None = None,
+    seed_path: Path | None = None,
 ) -> FastAPI:
     settings = get_settings()
     app = FastAPI(

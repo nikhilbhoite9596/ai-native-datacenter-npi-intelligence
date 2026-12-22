@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
@@ -220,7 +220,7 @@ def submit_approval(
     if not matching:
         raise HTTPException(status_code=404, detail=f"Asset '{asset_id}' not found.")
 
-    report = evaluate_asset(project, matching[0], datetime.now(timezone.utc))
+    report = evaluate_asset(project, matching[0], datetime.now(UTC))
     allowed, reason = evaluate_human_approval(report, approval_req)
     return repo.record_approval(
         project_id=project_id,

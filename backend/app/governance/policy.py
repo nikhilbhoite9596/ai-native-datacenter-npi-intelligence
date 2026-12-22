@@ -41,12 +41,13 @@ def verify_finding_invariants(finding: Finding) -> None:
             raise GovernanceViolationError("Missing mandatory evidence must be BLOCKED.")
         return
 
-    if finding.finding_code not in NO_EVIDENCE_CODES:
-        if not finding.evidence_refs or len(finding.evidence_refs) != len(finding.evidence_hashes):
-            raise GovernanceViolationError(
-                f"Finding {finding.finding_id} ({finding.finding_code}) requires matching "
-                "evidence_refs and evidence_hashes."
-            )
+    if finding.finding_code not in NO_EVIDENCE_CODES and (
+        not finding.evidence_refs or len(finding.evidence_refs) != len(finding.evidence_hashes)
+    ):
+        raise GovernanceViolationError(
+            f"Finding {finding.finding_id} ({finding.finding_code}) requires matching "
+            "evidence_refs and evidence_hashes."
+        )
 
 
 def evaluate_human_approval(
@@ -67,14 +68,18 @@ def evaluate_human_approval(
         if request.decision == ApprovalDecision.APPROVED:
             return (
                 False,
-                "Denied: CRITICAL_BLOCK asset cannot be Approved directly. Resolve blockers or "
-                "submit an executive WAIVED_WITH_CONDITIONS decision.",
+                (
+                    "Denied: CRITICAL_BLOCK asset cannot be Approved directly. Resolve blockers or "
+                    "submit an executive WAIVED_WITH_CONDITIONS decision."
+                ),
             )
         if request.approver_role not in AUTHORIZED_WAIVER_ROLES:
             return (
                 False,
-                f"Denied: role '{request.approver_role}' cannot issue conditional waivers for "
-                "CRITICAL_BLOCK gates.",
+                (
+                    f"Denied: role '{request.approver_role}' cannot issue conditional waivers for "
+                    "CRITICAL_BLOCK gates."
+                ),
             )
         return (
             True,

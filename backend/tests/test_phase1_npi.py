@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi.testclient import TestClient
 
@@ -64,7 +64,7 @@ def test_dc001_open_items_prioritizes_critical_items_first() -> None:
 
 
 def test_clean_npi_asset_scores_100_and_is_eligible_for_human_approval() -> None:
-    now = datetime(2026, 12, 21, 18, 0, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 21, 18, 0, 0, tzinfo=UTC)
     project = ProjectCreate(
         project_id="DC-CLEAN",
         name="Synthetic Clean NPI Baseline",

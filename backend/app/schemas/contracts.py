@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import UTC, datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -25,7 +24,7 @@ SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
 def _require_utc(value: datetime) -> datetime:
     if value.tzinfo is None or value.utcoffset() is None:
         raise ValueError("Timestamp must be timezone-aware (UTC).")
-    return value.astimezone(timezone.utc)
+    return value.astimezone(UTC)
 
 
 class Measurement(BaseModel):
@@ -56,8 +55,8 @@ class Measurement(BaseModel):
 class AcceptanceLimit(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    min_value: Optional[float] = None
-    max_value: Optional[float] = None
+    min_value: float | None = None
+    max_value: float | None = None
     expected_unit: str = Field(..., min_length=1)
 
 
@@ -113,7 +112,7 @@ class EvidenceArtifact(BaseModel):
     supplier_id: str = Field(..., min_length=1)
     sha256: str
     submitted_at: datetime
-    calibration_valid_until: Optional[datetime] = None
+    calibration_valid_until: datetime | None = None
     is_complete: bool = True
     measurements: list[Measurement] = Field(default_factory=list)
 
@@ -131,7 +130,7 @@ class EvidenceArtifact(BaseModel):
 
     @field_validator("calibration_valid_until")
     @classmethod
-    def _cal_utc(cls, v: Optional[datetime]) -> Optional[datetime]:
+    def _cal_utc(cls, v: datetime | None) -> datetime | None:
         return _require_utc(v) if v is not None else None
 
 
