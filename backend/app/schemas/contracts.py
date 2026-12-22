@@ -104,6 +104,9 @@ class Requirement(BaseModel):
     mandatory: bool = True
     applicable: bool = True
     requires_calibration: bool = False
+    verification_method: str = "CALCULATION_AND_TEST"
+    requires_calculation: bool = True
+    requires_commissioning_test: bool = True
     acceptance_limits: dict[str, AcceptanceLimit] = Field(default_factory=dict)
 
 
@@ -190,6 +193,13 @@ class ProjectCreate(BaseModel):
     mechanical_equipment: list[dict[str, Any]] = Field(default_factory=list)
     witness_records: list[dict[str, Any]] = Field(default_factory=list)
     retest_records: list[dict[str, Any]] = Field(default_factory=list)
+    # v1.5.1 data-driven integrity records (backward-compatible defaults)
+    engineering_inputs: dict[str, Any] = Field(default_factory=dict)
+    calculation_executions: list[dict[str, Any]] = Field(default_factory=list)
+    commissioning_executions: list[dict[str, Any]] = Field(default_factory=list)
+    dependency_rules: list[dict[str, Any]] = Field(default_factory=list)
+    lifecycle_events: list[dict[str, Any]] = Field(default_factory=list)
+    verification_rules: dict[str, Any] = Field(default_factory=dict)
 
 
 class ProjectSummary(BaseModel):

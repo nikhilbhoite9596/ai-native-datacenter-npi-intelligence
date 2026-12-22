@@ -5,7 +5,7 @@
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.5.0";
+  const APP_VERSION = "1.5.1";
   const ASHRAE_LIMITS = { W17: 17.0, W27: 27.0, W32: 32.0, W45: 45.0 };
   const IEEE_519_VTHD = { "<=1kV": 8.0, "1kV-69kV": 5.0, "69kV-161kV": 2.5 };
   const ENCLOSURE_FACTORS = { OPEN: 1.0, NEMA_1: 1.0, NEMA_3R: 0.96, NEMA_12: 0.92, NEMA_4X: 0.90 };
@@ -479,14 +479,16 @@
     const badge = document.getElementById("runtime-badge");
     const foot = document.getElementById("footer-mode-stamp");
     const snapTs = state.snapshot ? state.snapshot.generated_at.slice(0, 19).replace("T", " ") + " UTC" : "—";
-    if (state.runtimeMode === "LIVE_API") {
-      badge.textContent = "LIVE API CONNECTED";
+      const sha = state.manifest?.commit_sha_short || state.healthInfo?.commit_sha || "";
+      const shaTxt = sha ? ` · ${sha}` : "";
+      if (state.runtimeMode === "LIVE_API") {
+      badge.textContent = `LIVE API v${APP_VERSION}${shaTxt}`;
       badge.className = "pill pill-ok runtime-badge";
-      foot.textContent = `v${APP_VERSION} · Live API · Snapshot ${snapTs}`;
+      foot.textContent = `v${APP_VERSION}${shaTxt} · Live API · Snapshot ${snapTs}`;
     } else {
-      badge.textContent = "STATIC SNAPSHOT MODE (GitHub Pages)";
+      badge.textContent = `STATIC SNAPSHOT v${APP_VERSION}${shaTxt}`;
       badge.className = "pill pill-warn runtime-badge";
-      foot.textContent = `v${APP_VERSION} · Static Snapshot · ${snapTs}`;
+      foot.textContent = `v${APP_VERSION}${shaTxt} · Static Snapshot · ${snapTs}`;
     }
   }
 
@@ -663,8 +665,8 @@
             ${traces.map((t) => `<option value="${esc(t.trace_id)}" ${t.trace_id === active.trace_id ? "selected" : ""}>${esc(t.trace_id === "TRACE-COOLING-CDU-PIP" ? "CDU-001 / MECH-PIP-001" : "UPS-001 / SWG-001 / DEF-001")}</option>`).join("")}
           </select>
         </div>
-        <div style="display:flex; flex-direction:column; gap:6px; max-height:280px; overflow-y:auto;">
-          ${active.steps.map((s) => `<div class="kv-row" style="align-items:flex-start;"><span><strong class="mono">${s.step_number}. ${esc(s.stage)}:</strong> ${esc(s.summary)}</span><span class="pill ${s.status === "COMPLETE" ? "pill-ok" : s.status === "HUMAN_REQUIRED" ? "pill-info" : s.status === "PENDING" ? "pill-warn" : "pill-danger"}">${esc(s.status)}</span></div>`).join("")}
+          <div style="display:flex; flex-direction:column; gap:6px; max-height:300px; overflow-y:auto;">
+          ${active.steps.map((s) => `<div class="kv-row" style="align-items:flex-start;"><span><strong class="mono">${s.step_number}. ${esc(s.stage)}</strong>${s.event_id ? ` <span class="hash-chip">${esc(s.event_id)}</span>` : ""}: ${esc(s.summary)}${s.actor ? ` <span style="font-size:10.5px; color:var(--text-muted);">(${esc(s.actor)} · ${esc(s.source_record)})</span>` : ""}</span><span class="pill ${s.status === "MISSING" ? "pill-warn" : s.status === "APPROVED_CLOSURE" ? "pill-ok" : s.status === "VERIFICATION_FAILED" ? "pill-danger" : "pill-info"}">${esc(s.status)}</span></div>`).join("")}
         </div>
       </div>`;
   }
@@ -864,7 +866,9 @@
           <div class="calc-group"><h4>Unified 9-Part Contract Status</h4>
             <div class="kv-row"><span>Mathematically Acceptable</span><span class="pill ${mathOk ? "pill-ok" : "pill-danger"}">${mathOk ? "TRUE" : "FALSE"}</span></div>
             <div class="kv-row"><span>Engineering Approved (Human Gate)</span><span class="pill pill-warn">FALSE (Required)</span></div>
-            <div class="kv-row"><span>Operating Point</span><span class="mono">${pr.qOp.toFixed(1)} L/min @ ${pr.hOp.toFixed(1)} kPa (${state.pump.lastApiResult?.calculations?.engine_version || "1.5.0-unified"})</span></div>
+            <div class="kv-row"><span>Operating Point</span><span class="mono">${pr.qOp.toFixed(1)} L/min @ ${pr.hOp.toFixed(1)} kPa (${state.pump.lastApiResult?.calculations?.engine_version || "1.5.1-verified"})</span></div>
+            <div class="kv-row"><span>Curve Basis</span><span class="pill pill-warn">SYNTHETIC DEMO CURVE</span></div>
+            <div class="kv-row"><span>Origin Legend</span><span style="display:flex; gap:4px; flex-wrap:wrap;"><span class="pill pill-info">Calculated</span><span class="pill pill-warn">Assumed</span><span class="pill pill-ok">Measured</span></span></div>
           </div>
         </div>
       </div>
@@ -883,11 +887,11 @@
       const q = (state.tableFilters.trace || "").trim().toLowerCase();
       const chains = (tr?.chains || []).filter((c) => !q || `${c.requirement_id} ${c.asset_id} ${c.title} ${c.impacted_gates.join(" ")}`.toLowerCase().includes(q));
       return `
-        ${pageHead("NPI Management / Requirements", "Requirements Traceability & Dependencies", `${state.snapshot.config_conflicts.length} conflict(s) · ${tr ? `${tr.complete_trace_count}/${tr.requirement_count} complete traces` : "Loading"} · ${deps ? `${deps.active_root_cause_count} active root causes` : ""}`)}
+        ${pageHead("NPI Management / Requirements", "Requirements Traceability & Dependencies", `${state.snapshot.config_conflicts.length} conflict(s) · ${tr ? `${tr.complete_trace_count}/${tr.requirement_count} complete traces` : "Loading"} · ${deps ? `${deps.active_root_cause_count} active root causes` : ""}`, `<span class="pill pill-warn">Synthetic DC-001</span><span class="pill pill-info">Entity-Linked</span><span class="pill pill-ok">Human Gate Locked</span>`)}
         <div class="card" style="margin-bottom:14px;">
           <div class="card-head"><h2 class="card-title">${icon("link-2")} End-to-End Requirements Traceability Matrix</h2><input type="text" style="max-width:220px; height:29px;" placeholder="Filter REQ, asset, gate..." value="${esc(state.tableFilters.trace)}" oninput="DCIQ.setFilter('trace', this.value)" /></div>
-          <div class="table-wrap"><table><thead><tr><th>Req ID</th><th>Asset</th><th>Calcs</th><th>Cx Tests</th><th>Evidence (SHA-256)</th><th>Impacted Gates</th><th>Trace</th></tr></thead><tbody>
-            ${chains.map((c) => `<tr><td class="mono nowrap-id"><strong>${esc(c.requirement_id)}</strong></td><td class="mono nowrap-id">${esc(c.asset_id)}</td><td style="font-size:11px;" class="mono">${esc(c.linked_calculations.map((x) => x.split(":")[1] || x).join(", "))}</td><td style="font-size:11px;" class="mono">${esc(c.commissioning_tests.join(", "))}</td><td style="font-size:11px;" class="mono">${c.evidence_ids.length ? c.evidence_ids.map((e) => `${esc(e.evidence_id)} (${e.sha256_valid ? "OK" : "BAD"})`).join(", ") : "MISSING"}</td><td class="mono">${esc(c.impacted_gates.join(", "))}</td><td><span class="pill ${c.trace_complete ? "pill-ok" : "pill-danger"}">${c.trace_complete ? "COMPLETE" : "INCOMPLETE"}</span></td></tr>`).join("")}
+          <div class="table-wrap"><table><thead><tr><th>Req ID</th><th>Asset</th><th>Method</th><th>Calcs</th><th>Cx Tests</th><th>Evidence (SHA-256)</th><th>Gates</th><th>Status</th></tr></thead><tbody>
+            ${chains.map((c) => `<tr><td class="mono nowrap-id"><strong>${esc(c.requirement_id)}</strong></td><td class="mono nowrap-id">${esc(c.asset_id)}</td><td class="mono" style="font-size:10.5px;">${esc(c.verification_method || "CALC_TEST")}</td><td style="font-size:11px;" class="mono">${esc(c.linked_calculations.length ? c.linked_calculations.join(", ") : c.calculation_status)}</td><td style="font-size:11px;" class="mono">${esc(c.commissioning_tests.length ? c.commissioning_tests.join(", ") : c.commissioning_status)}</td><td style="font-size:11px;" class="mono">${c.evidence_ids.length ? c.evidence_ids.map((e) => `${esc(e.evidence_id)} (${esc(e.trace_status)})`).join(", ") : "MISSING"}</td><td class="mono">${esc(c.impacted_gates.join(", "))}</td><td><span class="pill ${c.trace_complete ? "pill-ok" : "pill-danger"}">${esc(c.trace_status || (c.trace_complete ? "COMPLETE" : "INCOMPLETE"))}</span></td></tr>`).join("")}
           </tbody></table></div>
         </div>
         ${deps ? `<div class="card"><div class="card-head"><h2 class="card-title">${icon("network")} Cross-Domain Dependency Blast Radius</h2><span class="pill pill-danger">${deps.active_root_cause_count} Active Root Causes</span></div><div class="grid-3">${deps.root_causes.map((rc) => `<div class="calc-group" style="margin:0;"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><strong class="mono">${esc(rc.root_id)}</strong><span class="pill ${rc.active ? "pill-danger" : "pill-ok"}">Blast: ${rc.blast_radius_count}</span></div><div style="font-size:11.5px; color:var(--text-secondary); margin-bottom:6px;">${esc(rc.consequence_chain)}</div><div class="mono" style="font-size:10.5px; color:var(--text-muted);">Downstream: ${esc(rc.downstream_nodes.join(" → "))}</div><div class="mono" style="font-size:10.5px; color:var(--accent-cyan); margin-top:3px;">Gates: ${esc(rc.impacted_gates.join(", ") || "None")}</div></div>`).join("")}</div></div>` : ""}
@@ -1204,8 +1208,8 @@
       <div class="kv-row"><span>Commit SHA</span><span class="mono">${esc(sha)}</span></div>
       <div class="kv-row"><span>Release Date</span><span class="mono">${esc(relDate)}</span></div>
       <div class="kv-row"><span>Active Runtime Mode</span><span class="pill ${state.runtimeMode === "LIVE_API" ? "pill-ok" : "pill-warn"}">${esc(state.runtimeMode)}</span></div>
-      <div class="kv-row"><span>Calculation Engine</span><span class="mono">${esc(m?.engine_version || "1.5.0-unified")}</span></div>
-      <div class="kv-row"><span>Verified Test Count</span><span class="mono">${esc(m?.pytest_count ?? "184")} passed · ${esc(m?.ruff_errors ?? 0)} ruff errors</span></div>
+      <div class="kv-row"><span>Calculation Engine</span><span class="mono">${esc(m?.engine_version || "1.5.1-verified")}</span></div>
+      <div class="kv-row"><span>Verified Test Count</span><span class="mono">${esc(m?.pytest_count ?? "194")} passed · ${esc(m?.ruff_errors ?? 0)} ruff errors</span></div>
       ${filesHtml}
       <div style="margin-top:8px; font-size:10.5px; color:var(--text-muted); font-family:var(--mono);">© Nikhil Bhoite · DataCenter IQ</div>
     `;

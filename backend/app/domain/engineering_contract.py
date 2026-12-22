@@ -1,16 +1,22 @@
-"""v1.5.0 Unified 9-Part Engineering Assessment Contract.
+"""v1.5.1 Unified 9-Part Engineering Assessment Contract (Data-Driven & Verified).
 
-Standardizes deterministic engineering outputs across Electrical, Mechanical, and
-Thermal domains while preserving a hard separation between mathematical validity
-(`calculation_mathematically_acceptable`) and human sign-off (`engineering_approved=False`).
+Zero hardcoded project-specific calculation defaults: every assessment derives its inputs
+strictly from registered project/asset/evidence records, tracks field-level InputProvenance,
+computes deterministic input_snapshot_hash, checks evidence digests against disk when available
+(otherwise UNVERIFIED), and enforces strict separation between mathematical validity,
+requirement compliance, evidence verification, engineering review, and human approval.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
+import re
 from datetime import UTC, datetime
-from typing import Any
+from pathlib import Path
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.domain.enums import ActionStatus, GateStatus, Severity, VerificationStatus
 from app.engines.electrical import (
@@ -19,10 +25,26 @@ from app.engines.electrical import (
     calculate_validated_electrical,
 )
 from app.engines.thermal import ValidatedThermalCalcInput, calculate_validated_thermal
-from app.schemas.contracts import ProjectCreate
+from app.schemas.contracts import EvidenceArtifact, ProjectCreate
 
-ENGINE_VERSION_V1_5 = "1.5.0-unified"
-PROVENANCE_V1_5 = "deterministic-backend-v1.5"
+ENGINE_VERSION_V1_5 = "1.5.1-verified"
+PROVENANCE_V1_5 = "deterministic-backend-v1.5.1"
+_SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
+
+InputOrigin = Literal["MEASURED", "SPECIFIED", "DERIVED", "ASSUMED"]
+EvidenceIntegrityState = Literal["VERIFIED", "HASH_MISMATCH", "UNVERIFIED", "INVALID_FORMAT"]
+
+
+class InputProvenance(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source_entity: str
+    source_record: str
+    source_revision: str
+    source_timestamp: str
+    unit: str
+    origin: InputOrigin
+    validation_status: str
 
 
 class ApplicableRequirementRef(BaseModel):
@@ -65,14 +87,21 @@ class EvidenceDigestRef(BaseModel):
     evidence_id: str
     sha256: str
     verified: bool
+    integrity_status: EvidenceIntegrityState = "UNVERIFIED"
     spec_revision: str
 
 
 class HumanApprovalStatus(BaseModel):
+    """Explicit separation between math validity, compliance, evidence, review, and sign-off."""
+
     model_config = ConfigDict(extra="forbid")
 
     calculation_mathematically_acceptable: bool
-    engineering_approved: bool = False
+    requirement_compliant: bool = False
+    evidence_verified: bool = False
+    engineering_reviewed: bool = False
+    human_approved: bool = False
+    engineering_approved: bool = False  # backward-compatible alias, always False until sign-off
     required_approver_role: str
     advisory_only: bool = True
     rationale: str
@@ -86,9 +115,14 @@ class UnifiedEngineeringAssessment(BaseModel):
     assessment_id: str
     domain: str = Field(..., pattern="^(ELECTRICAL|MECHANICAL|THERMAL)$")
     asset_id: str
+    status: str = "EVALUATED"  # EVALUATED | MISSING_INPUTS | BLOCKED
+    requirement_revision: str = "UNSPECIFIED"
+    input_snapshot_hash: str = ""
+    evaluation_timestamp: datetime | None = None
     evaluated_at: datetime
     # 9 explicit standardized fields:
     inputs: dict[str, Any]
+    input_provenance: dict[str, InputProvenance] = Field(default_factory=dict)
     applicable_requirements: list[ApplicableRequirementRef]
     calculations: CalculationMetadata
     results: dict[str, QuantityValue]
@@ -107,19 +141,63 @@ class ProjectEngineeringAssessmentsResponse(BaseModel):
     evaluated_at: datetime
     assessment_count: int
     mathematically_acceptable_count: int
+    missing_input_count: int = 0
     engineering_approved_count: int = 0
     assessments: list[UnifiedEngineeringAssessment]
     advisory_only: bool = True
 
 
-def _evd_refs_for_asset(project: ProjectCreate, asset_id: str) -> list[EvidenceDigestRef]:
-    return [
-        EvidenceDigestRef(
-            evidence_id=e.evidence_id,
-            sha256=e.sha256,
-            verified=e.is_complete and len(e.sha256) == 64,
-            spec_revision=e.spec_revision,
+def compute_input_snapshot_hash(inputs: dict[str, Any]) -> str:
+    canonical = json.dumps(inputs, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
+
+def verify_evidence_digest(
+    evidence: EvidenceArtifact,
+    artifact_dir: Path | None = None,
+) -> EvidenceDigestRef:
+    """Verify SHA-256 against actual artifact file on disk if available; otherwise UNVERIFIED."""
+    if not _SHA256_RE.match(evidence.sha256 or ""):
+        return EvidenceDigestRef(
+            evidence_id=evidence.evidence_id,
+            sha256=evidence.sha256,
+            verified=False,
+            integrity_status="INVALID_FORMAT",
+            spec_revision=evidence.spec_revision,
         )
+
+    if artifact_dir is not None:
+        candidate = artifact_dir / f"{evidence.evidence_id}.bin"
+        if not candidate.exists():
+            candidate = artifact_dir / f"{evidence.evidence_id}.json"
+        if candidate.exists():
+            actual = hashlib.sha256(candidate.read_bytes()).hexdigest()
+            matched = actual == evidence.sha256
+            return EvidenceDigestRef(
+                evidence_id=evidence.evidence_id,
+                sha256=evidence.sha256,
+                verified=matched,
+                integrity_status="VERIFIED" if matched else "HASH_MISMATCH",
+                spec_revision=evidence.spec_revision,
+            )
+
+    # No artifact binary on disk: cannot claim file integrity from regex syntax alone.
+    return EvidenceDigestRef(
+        evidence_id=evidence.evidence_id,
+        sha256=evidence.sha256,
+        verified=False,
+        integrity_status="UNVERIFIED",
+        spec_revision=evidence.spec_revision,
+    )
+
+
+def _evd_refs_for_asset(
+    project: ProjectCreate,
+    asset_id: str,
+    artifact_dir: Path | None = None,
+) -> list[EvidenceDigestRef]:
+    return [
+        verify_evidence_digest(e, artifact_dir)
         for e in project.evidence
         if e.asset_id == asset_id
     ]
@@ -138,11 +216,83 @@ def _req_refs_for_asset(project: ProjectCreate, asset_id: str) -> list[Applicabl
     ]
 
 
+def _parse_provenance(raw_block: dict[str, Any]) -> dict[str, InputProvenance]:
+    prov_raw = raw_block.get("provenance", {})
+    out: dict[str, InputProvenance] = {}
+    if isinstance(prov_raw, dict):
+        for k, v in prov_raw.items():
+            if isinstance(v, dict):
+                out[k] = InputProvenance.model_validate(v)
+    return out
+
+
+def _missing_input_assessment(
+    assessment_id: str,
+    domain: str,
+    asset_id: str,
+    eval_time: datetime,
+    req_refs: list[ApplicableRequirementRef],
+    evd_refs: list[EvidenceDigestRef],
+    missing_msgs: list[str],
+    approver_role: str,
+) -> UnifiedEngineeringAssessment:
+    inputs_snap: dict[str, Any] = {}
+    return UnifiedEngineeringAssessment(
+        assessment_id=assessment_id,
+        domain=domain,
+        asset_id=asset_id,
+        status="MISSING_INPUTS",
+        requirement_revision=req_refs[0].required_spec_revision if req_refs else "UNSPECIFIED",
+        input_snapshot_hash=compute_input_snapshot_hash(inputs_snap),
+        evaluation_timestamp=eval_time,
+        evaluated_at=eval_time,
+        inputs=inputs_snap,
+        input_provenance={},
+        applicable_requirements=req_refs,
+        calculations=CalculationMetadata(
+            equations=[],
+            assumptions=["Fail-closed: no silent demo defaults substituted when project inputs are missing."],
+        ),
+        results={},
+        validation_checks=[],
+        missing_information=missing_msgs,
+        findings=[
+            AssessmentFinding(
+                finding_code="MISSING_ENGINEERING_INPUTS",
+                severity=Severity.CRITICAL,
+                summary="; ".join(missing_msgs),
+                gate_status=GateStatus.CRITICAL_BLOCK,
+            )
+        ],
+        supporting_evidence=evd_refs,
+        human_approval=HumanApprovalStatus(
+            calculation_mathematically_acceptable=False,
+            requirement_compliant=False,
+            evidence_verified=bool(evd_refs) and all(r.verified for r in evd_refs),
+            engineering_reviewed=False,
+            human_approved=False,
+            engineering_approved=False,
+            required_approver_role=approver_role,
+            rationale="Fail-closed: calculation cannot run without explicit project-registered inputs.",
+        ),
+    )
+
+
+def _latest_measurement(project: ProjectCreate, asset_id: str, param: str) -> tuple[float | None, str | None, str | None]:
+    for e in reversed(project.evidence):
+        if e.asset_id == asset_id:
+            for m in reversed(e.measurements):
+                if m.parameter == param:
+                    return m.value, e.evidence_id, e.spec_revision
+    return None, None, None
+
+
 def build_project_engineering_assessments(
     project: ProjectCreate,
     evaluation_time: datetime | None = None,
+    artifact_dir: Path | None = None,
 ) -> ProjectEngineeringAssessmentsResponse:
-    """Build unified 9-part engineering assessments for DC-001 Electrical, Thermal, Mechanical."""
+    """Build strictly data-driven 9-part assessments for every registered Electrical/Thermal/Mechanical asset."""
     from app.engines.mechanical import evaluate_mechanical_systems
 
     eval_time = (
@@ -151,395 +301,421 @@ def build_project_engineering_assessments(
         else datetime.now(UTC)
     )
     assessments: list[UnifiedEngineeringAssessment] = []
+    eng_inputs = project.engineering_inputs or {}
 
-    # 1) Electrical: SWG-001
-    swg_meas_headroom = 11.2
-    for e in project.evidence:
-        if e.asset_id == "SWG-001":
-            for m in e.measurements:
-                if m.parameter == "n_plus_1_headroom_pct":
-                    swg_meas_headroom = m.value
-    # Derive equivalent load matching measured headroom on a 5x500kW (N+1 = 2000kW) bus
-    swg_req_kw = round(2000.0 * (1.0 - swg_meas_headroom / 100.0), 1)
-    swg_inp = ValidatedElectricalCalcInput(
-        asset_id="SWG-001",
-        total_modules=5,
-        module_capacity_kw=500.0,
-        required_capacity_kw=swg_req_kw,
-        pcc_location="MV-BUS-A",
-        voltage_class="1kV-69kV",
-        isc_il_ratio=30.0,
-        voltage_thd_pct=2.0,
-        current_tdd_pct=3.5,
-        available_fault_current_ka=70.0,
-        switchgear_aic_rating_ka=100.0,
-        busbar_rated_amps=2000.0,
-        ambient_temp_c=40.0,
-    )
-    swg_res = calculate_validated_electrical(swg_inp)
-    swg_missing = [
-        "Verified short-time withstand study (IEEE/IEC).",
-        "Verified peak withstand study.",
-        "Verified protective device coordination study.",
-        "Verified NFPA 70E arc-flash study.",
-    ]
-    swg_findings = [
-        AssessmentFinding(
-            finding_code=c.check_name,
-            severity=Severity.CRITICAL,
-            summary=f"{c.check_name}: {c.calculated_value} {c.unit} vs limit {c.limit_value} {c.unit} ({c.notes})",
-            gate_status=GateStatus.CRITICAL_BLOCK,
-        )
-        for c in swg_res.checks
-        if not c.passed
-    ]
-    assessments.append(
-        UnifiedEngineeringAssessment(
-            assessment_id="UEA-SWG-001",
-            domain="ELECTRICAL",
-            asset_id="SWG-001",
-            evaluated_at=eval_time,
-            inputs=swg_inp.model_dump(mode="json"),
-            applicable_requirements=_req_refs_for_asset(project, "SWG-001"),
-            calculations=CalculationMetadata(
-                equations=[c.equation for c in swg_res.checks],
-                assumptions=[
-                    "N+1 switchgear bus modeled with 5x500 kW equivalent feeder allocation.",
-                    "4 fault/coordination/arc-flash studies default to unverified (fail-closed).",
-                ],
-            ),
-            results={
-                "remaining_margin_pct": QuantityValue(value=swg_res.remaining_margin_pct, unit="%"),
-                "loading_pct": QuantityValue(value=swg_res.loading_pct, unit="%"),
-                "apparent_power_kva": QuantityValue(value=swg_res.apparent_power_kva, unit="kVA"),
-                "line_current_amps": QuantityValue(value=swg_res.line_current_amps, unit="A"),
-                "derated_busbar_amps": QuantityValue(value=swg_res.derated_busbar_amps, unit="A"),
-                "fault_reserve_margin_pct": QuantityValue(value=swg_res.fault_reserve_margin_pct, unit="%"),
-            },
-            validation_checks=swg_res.checks,
-            missing_information=swg_missing,
-            findings=swg_findings,
-            supporting_evidence=_evd_refs_for_asset(project, "SWG-001"),
-            human_approval=HumanApprovalStatus(
-                calculation_mathematically_acceptable=swg_res.status == "VERIFIED",
-                engineering_approved=False,
-                required_approver_role="ELECTRICAL_PE",
-                rationale=(
-                    "Advisory assessment only; requires licensed Electrical PE review "
-                    "and completed short-circuit/coordination/arc-flash studies."
-                ),
-            ),
-        )
-    )
+    for asset in project.assets:
+        if asset.domain.value not in ("ELECTRICAL", "THERMAL"):
+            continue
+        req_refs = _req_refs_for_asset(project, asset.asset_id)
+        evd_refs = _evd_refs_for_asset(project, asset.asset_id, artifact_dir)
+        raw = eng_inputs.get(asset.asset_id)
+        approver_role = "ELECTRICAL_PE" if asset.domain.value == "ELECTRICAL" else "COMMISSIONING_LEAD"
 
-    # 2) Electrical: UPS-001
-    ups_evd_ids = {e.requirement_id: e for e in project.evidence if e.asset_id == "UPS-001"}
-    ups_open_def = [
-        d.deficiency_id
-        for d in project.deficiencies
-        if d.asset_id == "UPS-001" and d.status != ActionStatus.CLOSED
-    ]
-    ups_inp = ValidatedElectricalCalcInput(
-        asset_id="UPS-001",
-        total_modules=6,
-        module_capacity_kw=500.0,
-        required_capacity_kw=2000.0,
-        pcc_location="UPS-TRAIN-A-BUS",
-        voltage_class="<=1kV",
-        isc_il_ratio=25.0,
-        voltage_thd_pct=1.8,
-        current_tdd_pct=3.2,
-        available_fault_current_ka=45.0,
-        switchgear_aic_rating_ka=65.0,
-        busbar_rated_amps=3200.0,
-        ambient_temp_c=38.0,
-        short_time_withstand_verified=True,
-        peak_withstand_verified=True,
-        coordination_study_verified=True,
-        arc_flash_study_verified=False,
-    )
-    ups_res = calculate_validated_electrical(ups_inp)
-    ups_missing: list[str] = ["Verified arc-flash study for UPS-001 output bus."]
-    if "UPS-R-003" not in ups_evd_ids:
-        ups_missing.append("Missing IR thermography & busbar torque dossier (UPS-R-003).")
-    if "UPS-R-002" in ups_evd_ids and not ups_evd_ids["UPS-R-002"].is_complete:
-        ups_missing.append("Incomplete L4 transfer/failover test report (EVD-UPS-002).")
-    ups_findings = [
-        AssessmentFinding(
-            finding_code=c.check_name,
-            severity=Severity.CRITICAL,
-            summary=f"{c.check_name}: {c.notes}",
-            gate_status=GateStatus.CRITICAL_BLOCK,
-        )
-        for c in ups_res.checks
-        if not c.passed
-    ]
-    for did in ups_open_def:
-        ups_findings.append(
-            AssessmentFinding(
-                finding_code="OPEN_CRITICAL_DEFICIENCY",
-                severity=Severity.CRITICAL,
-                summary=f"Open deficiency {did} prevents L4/L5 handover.",
-                gate_status=GateStatus.CRITICAL_BLOCK,
-            )
-        )
-    ups_checks = list(ups_res.checks)
-    if ups_open_def or "UPS-R-003" not in ups_evd_ids:
-        ups_checks.append(
-            CalculationCheckRecord(
-                check_name="EVIDENCE_AND_DEFICIENCY_COMPLETENESS",
-                equation="missing_dossiers == 0 AND open_critical_deficiencies == 0",
-                calculated_value=f"{len(ups_open_def)} def, {int('UPS-R-003' not in ups_evd_ids)} missing",
-                limit_value="0 def, 0 missing",
-                unit="count",
-                passed=False,
-                classification="SYNTHETIC_DC001_SPEC",
-                assumptions=["Mandatory L3/L4 dossiers and BMS alarm closure required prior to handover."],
-                notes="Blocked by open DEF-001 and missing UPS-R-003 dossier.",
-            )
-        )
-    ups_math_ok = all(c.passed for c in ups_checks)
-    assessments.append(
-        UnifiedEngineeringAssessment(
-            assessment_id="UEA-UPS-001",
-            domain="ELECTRICAL",
-            asset_id="UPS-001",
-            evaluated_at=eval_time,
-            inputs=ups_inp.model_dump(mode="json"),
-            applicable_requirements=_req_refs_for_asset(project, "UPS-001"),
-            calculations=CalculationMetadata(
-                equations=[c.equation for c in ups_checks],
-                assumptions=["6x500 kW modular UPS train modeled at 2,000 kW critical load."],
-            ),
-            results={
-                "remaining_margin_pct": QuantityValue(value=ups_res.remaining_margin_pct, unit="%"),
-                "ups_heat_loss_kw": QuantityValue(value=ups_res.ups_heat_loss_kw, unit="kW"),
-                "line_current_amps": QuantityValue(value=ups_res.line_current_amps, unit="A"),
-                "voltage_thd_pct": QuantityValue(value=1.8, unit="%"),
-                "open_deficiency_count": QuantityValue(value=len(ups_open_def), unit="count"),
-            },
-            validation_checks=ups_checks,
-            missing_information=ups_missing,
-            findings=ups_findings,
-            supporting_evidence=_evd_refs_for_asset(project, "UPS-001"),
-            human_approval=HumanApprovalStatus(
-                calculation_mathematically_acceptable=ups_math_ok,
-                engineering_approved=False,
-                required_approver_role="COMMISSIONING_LEAD",
-                rationale="Advisory only; human sign-off blocked until DEF-001, EVD-UPS-002, and UPS-R-003 close.",
-            ),
-        )
-    )
-
-    # 3) Thermal: CDU-001
-    cdu_supply_temp = 34.8
-    for e in project.evidence:
-        if e.asset_id == "CDU-001":
-            for m in e.measurements:
-                if m.parameter == "supply_temp_c":
-                    cdu_supply_temp = m.value
-    cdu_inp = ValidatedThermalCalcInput(
-        asset_id="CDU-001",
-        supply_temp_c=cdu_supply_temp,
-        delta_t_c=10.0,
-        connected_load_kw=1100.0,
-        design_peak_load_kw=1000.0,
-        actual_operating_load_kw=820.0,
-        nominal_cdu_capacity_kw=1500.0,
-        available_redundant_capacity_kw=1250.0,
-        configured_flow_lpm=1550.0,
-        loop_dp_kpa=110.0,
-        filter_dp_kpa=20.0,
-        fouling_allowance_kpa=15.0,
-        pump_head_at_required_flow_kpa=200.0,
-        test_procedure_id="PROC-HYDRO-001",
-        temp_stabilized=False,
-        instrument_accuracy_kpa=0.25,
-        leak_test_initial_pressure_kpa=400.0,
-        leak_test_final_pressure_kpa=399.0,
-        hold_duration_min=120.0,
-    )
-    cdu_res = calculate_validated_thermal(cdu_inp)
-    cdu_checks = [
-        CalculationCheckRecord(
-            check_name=c.check_name,
-            equation=c.equation,
-            calculated_value=c.calculated_value,
-            limit_value=c.limit_value,
-            unit=c.unit,
-            passed=c.passed,
-            classification=c.classification,
-            assumptions=c.assumptions,
-            notes=c.notes,
-        )
-        for c in cdu_res.checks
-    ]
-    cdu_findings = [
-        AssessmentFinding(
-            finding_code=c.check_name,
-            severity=Severity.CRITICAL,
-            summary=f"{c.check_name}: {c.calculated_value} {c.unit} vs limit {c.limit_value} {c.unit} ({c.notes})",
-            gate_status=GateStatus.CRITICAL_BLOCK,
-        )
-        for c in cdu_checks
-        if not c.passed
-    ]
-    assessments.append(
-        UnifiedEngineeringAssessment(
-            assessment_id="UEA-CDU-001",
-            domain="THERMAL",
-            asset_id="CDU-001",
-            evaluated_at=eval_time,
-            inputs=cdu_inp.model_dump(mode="json"),
-            applicable_requirements=_req_refs_for_asset(project, "CDU-001"),
-            calculations=CalculationMetadata(
-                equations=[c.equation for c in cdu_checks],
-                assumptions=[
-                    "Pure-water polynomial Cp(T)/rho(T) used (5-60 degC).",
-                    "Glycol/PG mixtures require fluid-specific vendor tables.",
-                ],
-            ),
-            results={
-                "supply_temp_c": QuantityValue(value=cdu_inp.supply_temp_c, unit="degC"),
-                "return_temp_c": QuantityValue(value=cdu_res.return_temp_c, unit="degC"),
-                "required_flow_lpm": QuantityValue(value=cdu_res.required_flow_lpm, unit="L/min"),
-                "redundant_margin_pct": QuantityValue(value=cdu_res.redundant_margin_pct, unit="%"),
-                "total_system_dp_kpa": QuantityValue(value=cdu_res.total_system_dp_kpa, unit="kPa"),
-                "pump_head_margin_pct": QuantityValue(value=cdu_res.pump_head_margin_pct, unit="%"),
-            },
-            validation_checks=cdu_checks,
-            missing_information=[
-                "Signed thermal stabilization confirmation for PROC-HYDRO-001.",
-                "OEM glycol-adjusted pump curve if propylene glycol is used.",
-            ],
-            findings=cdu_findings,
-            supporting_evidence=_evd_refs_for_asset(project, "CDU-001"),
-            human_approval=HumanApprovalStatus(
-                calculation_mathematically_acceptable=cdu_res.status == "VERIFIED",
-                engineering_approved=False,
-                required_approver_role="COMMISSIONING_LEAD",
-                rationale="Advisory only; supply temperature excursion and unverified thermal stabilization block approval.",
-            ),
-        )
-    )
-
-    # 4) Mechanical: MECH-* equipment registry
-    mech = evaluate_mechanical_systems(project, eval_time)
-    evd_map = {e.evidence_id: e for e in project.evidence}
-    for m in mech.equipment:
-        raw_rec = next(
-            (r for r in project.mechanical_equipment if r.get("equipment_id") == m.equipment_id),
-            {},
-        )
-        m_checks = [
-            CalculationCheckRecord(
-                check_name="INSTALLATION_INSPECTION",
-                equation="status == VERIFIED",
-                calculated_value=m.installation_inspection_status.value,
-                limit_value="VERIFIED",
-                unit="state",
-                passed=m.installation_inspection_status == VerificationStatus.VERIFIED,
-                classification="SYNTHETIC_DC001_SPEC",
-                assumptions=["Field mechanical inspection checklist completed."],
-                notes=m.description,
-            ),
-            CalculationCheckRecord(
-                check_name="PRESSURE_TEST",
-                equation="pressure_test_passed == True",
-                calculated_value=m.pressure_test_status.value,
-                limit_value="VERIFIED",
-                unit="state",
-                passed=m.pressure_test_status in (VerificationStatus.VERIFIED, VerificationStatus.NOT_APPLICABLE),
-                classification="SYNTHETIC_DC001_SPEC",
-                assumptions=["Hydrostatic/pneumatic hold procedure executed."],
-                notes=f"Test pressure: {raw_rec.get('pressure_test_kpa', 'N/A')} kPa",
-            ),
-            CalculationCheckRecord(
-                check_name="FLUSHING_CLEANLINESS",
-                equation="status in (VERIFIED, NOT_APPLICABLE)",
-                calculated_value=m.flushing_cleaning_status.value,
-                limit_value="VERIFIED",
-                unit="state",
-                passed=m.flushing_cleaning_status in (VerificationStatus.VERIFIED, VerificationStatus.NOT_APPLICABLE),
-                classification="SYNTHETIC_DC001_SPEC",
-                assumptions=["Particulate & cleanliness acceptance prior to CDU fill."],
-                notes="Flushing required before energizing direct-to-chip loops.",
-            ),
-            CalculationCheckRecord(
-                check_name="SHA256_EVIDENCE_PARITY",
-                equation="len(ids) == len(hashes) AND all(match registry)",
-                calculated_value=m.evidence_verified_count,
-                limit_value=len(raw_rec.get("evidence_ids", [])),
-                unit="count",
-                passed=m.evidence_verified_count == len(raw_rec.get("evidence_ids", [])) and m.evidence_verified_count > 0,
-                classification="SYNTHETIC_DC001_SPEC",
-                assumptions=["Every evidence ID requires matching 64-hex SHA-256 digest."],
-                notes="Strict M-01 parity enforced.",
-            ),
-        ]
-        if m.vibration_rms_mm_s is not None:
-            m_checks.append(
-                CalculationCheckRecord(
-                    check_name="VIBRATION_RMS_LIMIT",
-                    equation="vibration_rms_mm_s <= vibration_limit_mm_s",
-                    calculated_value=m.vibration_rms_mm_s,
-                    limit_value=m.vibration_limit_mm_s,
-                    unit="mm/s RMS",
-                    passed=m.vibration_status == VerificationStatus.VERIFIED,
-                    classification="SYNTHETIC_DC001_SPEC",
-                    assumptions=["Synthetic ISO-style rotating equipment project limit."],
-                    notes="Pump bearing baseline vibration check.",
+        if not isinstance(raw, dict):
+            assessments.append(
+                _missing_input_assessment(
+                    assessment_id=f"UEA-{asset.asset_id}",
+                    domain=asset.domain.value,
+                    asset_id=asset.asset_id,
+                    eval_time=eval_time,
+                    req_refs=req_refs,
+                    evd_refs=evd_refs,
+                    missing_msgs=[
+                        f"No project-registered engineering_inputs record found for {asset.asset_id}."
+                    ],
+                    approver_role=approver_role,
                 )
             )
-        m_missing = [r for r in m.blocking_reasons if "PENDING" in r or "missing" in r.lower()]
-        m_findings = [
-            AssessmentFinding(
-                finding_code="MECHANICAL_READINESS_BLOCK",
-                severity=Severity.CRITICAL,
-                summary=reason,
-                gate_status=GateStatus.CRITICAL_BLOCK,
+            continue
+
+        prov = _parse_provenance(raw)
+        clean_inputs = {k: v for k, v in raw.items() if k != "provenance"}
+        clean_inputs["asset_id"] = asset.asset_id
+
+        # Dynamic propagation: override from actual registered evidence measurements when present.
+        if asset.domain.value == "ELECTRICAL":
+            hr_val, hr_evd, hr_rev = _latest_measurement(project, asset.asset_id, "n_plus_1_headroom_pct")
+            if (
+                hr_val is not None
+                and "total_modules" in clean_inputs
+                and "module_capacity_kw" in clean_inputs
+                and int(clean_inputs["total_modules"]) >= 2
+            ):
+                n1_cap = (int(clean_inputs["total_modules"]) - 1) * float(clean_inputs["module_capacity_kw"])
+                clean_inputs["required_capacity_kw"] = round(n1_cap * (1.0 - hr_val / 100.0), 2)
+                prov["required_capacity_kw"] = InputProvenance(
+                    source_entity=asset.asset_id,
+                    source_record=hr_evd or "evidence",
+                    source_revision=hr_rev or "UNSPECIFIED",
+                    source_timestamp=eval_time.isoformat(),
+                    unit="kW",
+                    origin="DERIVED",
+                    validation_status="VERIFIED" if hr_val >= 15.0 else "FAILED",
+                )
+
+            try:
+                inp = ValidatedElectricalCalcInput.model_validate(clean_inputs)
+            except ValidationError as exc:
+                missing_fields = [
+                    f"Missing/invalid input '{'.'.join(str(x) for x in err['loc'])}': {err['msg']}"
+                    for err in exc.errors()
+                ]
+                assessments.append(
+                    _missing_input_assessment(
+                        f"UEA-{asset.asset_id}", "ELECTRICAL", asset.asset_id, eval_time, req_refs, evd_refs, missing_fields, approver_role
+                    )
+                )
+                continue
+
+            res = calculate_validated_electrical(inp)
+            checks = list(res.checks)
+            missing: list[str] = []
+            if not inp.short_time_withstand_verified:
+                missing.append("Verified short-time withstand study.")
+            if not inp.peak_withstand_verified:
+                missing.append("Verified peak withstand study.")
+            if not inp.coordination_study_verified:
+                missing.append("Verified protective device coordination study.")
+            if not inp.arc_flash_study_verified:
+                missing.append("Verified NFPA 70E arc-flash study.")
+
+            open_defs = [
+                d.deficiency_id
+                for d in project.deficiencies
+                if d.asset_id == asset.asset_id and d.status != ActionStatus.CLOSED
+            ]
+            evd_by_req = {e.requirement_id: e for e in project.evidence if e.asset_id == asset.asset_id}
+            missing_reqs = [
+                r.requirement_id for r in project.requirements if r.asset_id == asset.asset_id and r.mandatory and r.requirement_id not in evd_by_req
+            ]
+            for mrid in missing_reqs:
+                missing.append(f"Missing mandatory evidence dossier for {mrid}.")
+            for e in evd_by_req.values():
+                if not e.is_complete:
+                    missing.append(f"Incomplete evidence artifact {e.evidence_id}.")
+
+            if open_defs or missing_reqs:
+                checks.append(
+                    CalculationCheckRecord(
+                        check_name="EVIDENCE_AND_DEFICIENCY_COMPLETENESS",
+                        equation="missing_dossiers == 0 AND open_deficiencies == 0",
+                        calculated_value=f"{len(open_defs)} def, {len(missing_reqs)} missing",
+                        limit_value="0 def, 0 missing",
+                        unit="count",
+                        passed=False,
+                        classification="SYNTHETIC_DC001_SPEC",
+                        assumptions=["Mandatory dossiers and open deficiencies must close prior to approval."],
+                        notes=f"Open defs: {open_defs}; missing reqs: {missing_reqs}.",
+                    )
+                )
+
+            findings = [
+                AssessmentFinding(
+                    finding_code=c.check_name,
+                    severity=Severity.CRITICAL,
+                    summary=f"{c.check_name}: {c.calculated_value} {c.unit} vs limit {c.limit_value} {c.unit} ({c.notes})",
+                    gate_status=GateStatus.CRITICAL_BLOCK,
+                )
+                for c in checks
+                if not c.passed
+            ]
+            for did in open_defs:
+                findings.append(
+                    AssessmentFinding(
+                        finding_code="OPEN_CRITICAL_DEFICIENCY",
+                        severity=Severity.CRITICAL,
+                        summary=f"Open deficiency {did} blocks handover for {asset.asset_id}.",
+                        gate_status=GateStatus.CRITICAL_BLOCK,
+                    )
+                )
+            math_ok = all(c.passed for c in res.checks)
+            req_ok = math_ok and not open_defs and not missing_reqs and not any(not e.is_complete for e in evd_by_req.values())
+            evd_ok = bool(evd_refs) and all(r.verified for r in evd_refs)
+            inp_dump = inp.model_dump(mode="json")
+            assessments.append(
+                UnifiedEngineeringAssessment(
+                    assessment_id=f"UEA-{asset.asset_id}",
+                    domain="ELECTRICAL",
+                    asset_id=asset.asset_id,
+                    status="EVALUATED" if req_ok else "BLOCKED",
+                    requirement_revision=req_refs[0].required_spec_revision if req_refs else "UNSPECIFIED",
+                    input_snapshot_hash=compute_input_snapshot_hash(inp_dump),
+                    evaluation_timestamp=eval_time,
+                    evaluated_at=eval_time,
+                    inputs=inp_dump,
+                    input_provenance=prov,
+                    applicable_requirements=req_refs,
+                    calculations=CalculationMetadata(
+                        equations=[c.equation for c in checks],
+                        assumptions=["Derived strictly from project.engineering_inputs and registered evidence."],
+                    ),
+                    results={
+                        "remaining_margin_pct": QuantityValue(value=res.remaining_margin_pct, unit="%"),
+                        "loading_pct": QuantityValue(value=res.loading_pct, unit="%"),
+                        "apparent_power_kva": QuantityValue(value=res.apparent_power_kva, unit="kVA"),
+                        "line_current_amps": QuantityValue(value=res.line_current_amps, unit="A"),
+                        "derated_busbar_amps": QuantityValue(value=res.derated_busbar_amps, unit="A"),
+                        "fault_reserve_margin_pct": QuantityValue(value=res.fault_reserve_margin_pct, unit="%"),
+                        "open_deficiency_count": QuantityValue(value=len(open_defs), unit="count"),
+                    },
+                    validation_checks=checks,
+                    missing_information=missing,
+                    findings=findings,
+                    supporting_evidence=evd_refs,
+                    human_approval=HumanApprovalStatus(
+                        calculation_mathematically_acceptable=math_ok,
+                        requirement_compliant=req_ok,
+                        evidence_verified=evd_ok,
+                        engineering_reviewed=False,
+                        human_approved=False,
+                        engineering_approved=False,
+                        required_approver_role=approver_role,
+                        rationale=(
+                            "Advisory only; requires authorized human sign-off."
+                            if req_ok
+                            else "Blocked by failed check, missing studies/evidence, or open deficiency."
+                        ),
+                    ),
+                )
             )
-            for reason in m.blocking_reasons
-        ]
-        m_evd = [
-            EvidenceDigestRef(
-                evidence_id=eid,
-                sha256=evd_map[eid].sha256 if eid in evd_map else "",
-                verified=eid in evd_map,
-                spec_revision=evd_map[eid].spec_revision if eid in evd_map else "UNKNOWN",
+        else:
+            # THERMAL
+            st_val, st_evd, st_rev = _latest_measurement(project, asset.asset_id, "supply_temp_c")
+            if st_val is not None:
+                clean_inputs["supply_temp_c"] = st_val
+                prov["supply_temp_c"] = InputProvenance(
+                    source_entity=asset.asset_id,
+                    source_record=st_evd or "evidence",
+                    source_revision=st_rev or "UNSPECIFIED",
+                    source_timestamp=eval_time.isoformat(),
+                    unit="degC",
+                    origin="MEASURED",
+                    validation_status="VERIFIED" if st_val <= 32.0 else "FAILED",
+                )
+            try:
+                inp_t = ValidatedThermalCalcInput.model_validate(clean_inputs)
+            except ValidationError as exc:
+                missing_fields = [
+                    f"Missing/invalid input '{'.'.join(str(x) for x in err['loc'])}': {err['msg']}"
+                    for err in exc.errors()
+                ]
+                assessments.append(
+                    _missing_input_assessment(
+                        f"UEA-{asset.asset_id}", "THERMAL", asset.asset_id, eval_time, req_refs, evd_refs, missing_fields, approver_role
+                    )
+                )
+                continue
+
+            res_t = calculate_validated_thermal(inp_t)
+            t_checks = [
+                CalculationCheckRecord(
+                    check_name=c.check_name,
+                    equation=c.equation,
+                    calculated_value=c.calculated_value,
+                    limit_value=c.limit_value,
+                    unit=c.unit,
+                    passed=c.passed,
+                    classification=c.classification,
+                    assumptions=c.assumptions,
+                    notes=c.notes,
+                )
+                for c in res_t.checks
+            ]
+            t_missing: list[str] = []
+            if not inp_t.temp_stabilized:
+                t_missing.append(f"Signed thermal stabilization confirmation for {inp_t.test_procedure_id}.")
+            t_findings = [
+                AssessmentFinding(
+                    finding_code=c.check_name,
+                    severity=Severity.CRITICAL,
+                    summary=f"{c.check_name}: {c.calculated_value} {c.unit} vs limit {c.limit_value} {c.unit} ({c.notes})",
+                    gate_status=GateStatus.CRITICAL_BLOCK,
+                )
+                for c in t_checks
+                if not c.passed
+            ]
+            math_ok = res_t.status == "VERIFIED"
+            evd_ok = bool(evd_refs) and all(r.verified for r in evd_refs)
+            inp_dump_t = inp_t.model_dump(mode="json")
+            assessments.append(
+                UnifiedEngineeringAssessment(
+                    assessment_id=f"UEA-{asset.asset_id}",
+                    domain="THERMAL",
+                    asset_id=asset.asset_id,
+                    status="EVALUATED" if math_ok else "BLOCKED",
+                    requirement_revision=req_refs[0].required_spec_revision if req_refs else "UNSPECIFIED",
+                    input_snapshot_hash=compute_input_snapshot_hash(inp_dump_t),
+                    evaluation_timestamp=eval_time,
+                    evaluated_at=eval_time,
+                    inputs=inp_dump_t,
+                    input_provenance=prov,
+                    applicable_requirements=req_refs,
+                    calculations=CalculationMetadata(
+                        equations=[c.equation for c in t_checks],
+                        assumptions=[
+                            "Pure-water polynomial Cp(T)/rho(T) used (5-60 degC).",
+                            "Glycol/PG mixtures require fluid-specific vendor tables.",
+                        ],
+                    ),
+                    results={
+                        "supply_temp_c": QuantityValue(value=inp_t.supply_temp_c, unit="degC"),
+                        "return_temp_c": QuantityValue(value=res_t.return_temp_c, unit="degC"),
+                        "required_flow_lpm": QuantityValue(value=res_t.required_flow_lpm, unit="L/min"),
+                        "redundant_margin_pct": QuantityValue(value=res_t.redundant_margin_pct, unit="%"),
+                        "total_system_dp_kpa": QuantityValue(value=res_t.total_system_dp_kpa, unit="kPa"),
+                        "pump_head_margin_pct": QuantityValue(value=res_t.pump_head_margin_pct, unit="%"),
+                    },
+                    validation_checks=t_checks,
+                    missing_information=t_missing,
+                    findings=t_findings,
+                    supporting_evidence=evd_refs,
+                    human_approval=HumanApprovalStatus(
+                        calculation_mathematically_acceptable=math_ok,
+                        requirement_compliant=math_ok,
+                        evidence_verified=evd_ok,
+                        engineering_reviewed=False,
+                        human_approved=False,
+                        engineering_approved=False,
+                        required_approver_role=approver_role,
+                        rationale=(
+                            "Advisory only; requires authorized human sign-off."
+                            if math_ok
+                            else "Blocked by thermal/hydraulic/leak-test check failure."
+                        ),
+                    ),
+                )
             )
-            for eid in raw_rec.get("evidence_ids", [])
-        ]
-        m_math_ok = all(c.passed for c in m_checks)
-        assessments.append(
-            UnifiedEngineeringAssessment(
-                assessment_id=f"UEA-{m.equipment_id}",
-                domain="MECHANICAL",
-                asset_id=m.equipment_id,
-                evaluated_at=eval_time,
-                inputs=dict(raw_rec),
-                applicable_requirements=_req_refs_for_asset(project, m.asset_id),
-                calculations=CalculationMetadata(
-                    equations=[c.equation for c in m_checks],
-                    assumptions=["Mechanical readiness tied directly to parent asset CDU-001."],
+
+    # Mechanical equipment registry
+    if project.mechanical_equipment:
+        mech = evaluate_mechanical_systems(project, eval_time)
+        evd_map = {e.evidence_id: e for e in project.evidence}
+        for m in mech.equipment:
+            raw_rec = next(
+                (r for r in project.mechanical_equipment if r.get("equipment_id") == m.equipment_id),
+                {},
+            )
+            m_checks = [
+                CalculationCheckRecord(
+                    check_name="INSTALLATION_INSPECTION",
+                    equation="status == VERIFIED",
+                    calculated_value=m.installation_inspection_status.value,
+                    limit_value="VERIFIED",
+                    unit="state",
+                    passed=m.installation_inspection_status == VerificationStatus.VERIFIED,
+                    classification="SYNTHETIC_DC001_SPEC",
+                    assumptions=["Field mechanical inspection checklist completed."],
+                    notes=m.description,
                 ),
-                results={
-                    "gate_status": QuantityValue(value=m.gate_status.value, unit="state"),
-                    "vibration_rms_mm_s": QuantityValue(value=m.vibration_rms_mm_s, unit="mm/s RMS"),
-                    "evidence_verified_count": QuantityValue(value=m.evidence_verified_count, unit="count"),
-                },
-                validation_checks=m_checks,
-                missing_information=m_missing,
-                findings=m_findings,
-                supporting_evidence=m_evd,
-                human_approval=HumanApprovalStatus(
-                    calculation_mathematically_acceptable=m_math_ok,
-                    engineering_approved=False,
-                    required_approver_role="COMMISSIONING_LEAD",
-                    rationale="Advisory only; mechanical release requires authorized Commissioning Lead sign-off.",
+                CalculationCheckRecord(
+                    check_name="PRESSURE_TEST",
+                    equation="pressure_test_passed == True",
+                    calculated_value=m.pressure_test_status.value,
+                    limit_value="VERIFIED",
+                    unit="state",
+                    passed=m.pressure_test_status in (VerificationStatus.VERIFIED, VerificationStatus.NOT_APPLICABLE),
+                    classification="SYNTHETIC_DC001_SPEC",
+                    assumptions=["Hydrostatic/pneumatic hold procedure executed."],
+                    notes=f"Test pressure: {raw_rec.get('pressure_test_kpa', 'N/A')} kPa",
                 ),
+                CalculationCheckRecord(
+                    check_name="FLUSHING_CLEANLINESS",
+                    equation="status in (VERIFIED, NOT_APPLICABLE)",
+                    calculated_value=m.flushing_cleaning_status.value,
+                    limit_value="VERIFIED",
+                    unit="state",
+                    passed=m.flushing_cleaning_status in (VerificationStatus.VERIFIED, VerificationStatus.NOT_APPLICABLE),
+                    classification="SYNTHETIC_DC001_SPEC",
+                    assumptions=["Particulate & cleanliness acceptance prior to loop fill."],
+                    notes="Flushing required before energizing liquid-cooling loop.",
+                ),
+                CalculationCheckRecord(
+                    check_name="SHA256_EVIDENCE_PARITY",
+                    equation="len(ids) == len(hashes) AND all(match registry)",
+                    calculated_value=m.evidence_verified_count,
+                    limit_value=len(raw_rec.get("evidence_ids", [])),
+                    unit="count",
+                    passed=m.evidence_verified_count == len(raw_rec.get("evidence_ids", [])) and m.evidence_verified_count > 0,
+                    classification="SYNTHETIC_DC001_SPEC",
+                    assumptions=["Every evidence ID requires matching 64-hex SHA-256 digest in registry."],
+                    notes="Strict M-01 parity enforced.",
+                ),
+            ]
+            if m.vibration_rms_mm_s is not None:
+                m_checks.append(
+                    CalculationCheckRecord(
+                        check_name="VIBRATION_RMS_LIMIT",
+                        equation="vibration_rms_mm_s <= vibration_limit_mm_s",
+                        calculated_value=m.vibration_rms_mm_s,
+                        limit_value=m.vibration_limit_mm_s,
+                        unit="mm/s RMS",
+                        passed=m.vibration_status == VerificationStatus.VERIFIED,
+                        classification="SYNTHETIC_DC001_SPEC",
+                        assumptions=["Synthetic ISO-style rotating equipment project limit."],
+                        notes="Pump bearing baseline vibration check.",
+                    )
+                )
+            m_evd = [
+                verify_evidence_digest(evd_map[eid], artifact_dir)
+                if eid in evd_map
+                else EvidenceDigestRef(
+                    evidence_id=eid,
+                    sha256="",
+                    verified=False,
+                    integrity_status="UNVERIFIED",
+                    spec_revision="MISSING",
+                )
+                for eid in raw_rec.get("evidence_ids", [])
+            ]
+            m_math_ok = all(c.passed for c in m_checks)
+            req_refs = _req_refs_for_asset(project, m.asset_id)
+            m_missing = [r for r in m.blocking_reasons if "PENDING" in r or "missing" in r.lower()]
+            m_findings = [
+                AssessmentFinding(
+                    finding_code="MECHANICAL_READINESS_BLOCK",
+                    severity=Severity.CRITICAL,
+                    summary=reason,
+                    gate_status=GateStatus.CRITICAL_BLOCK,
+                )
+                for reason in m.blocking_reasons
+            ]
+            assessments.append(
+                UnifiedEngineeringAssessment(
+                    assessment_id=f"UEA-{m.equipment_id}",
+                    domain="MECHANICAL",
+                    asset_id=m.equipment_id,
+                    status="EVALUATED" if m_math_ok else "BLOCKED",
+                    requirement_revision=req_refs[0].required_spec_revision if req_refs else "UNSPECIFIED",
+                    input_snapshot_hash=compute_input_snapshot_hash(dict(raw_rec)),
+                    evaluation_timestamp=eval_time,
+                    evaluated_at=eval_time,
+                    inputs=dict(raw_rec),
+                    applicable_requirements=req_refs,
+                    calculations=CalculationMetadata(
+                        equations=[c.equation for c in m_checks],
+                        assumptions=["Mechanical readiness tied directly to parent asset."],
+                    ),
+                    results={
+                        "gate_status": QuantityValue(value=m.gate_status.value, unit="state"),
+                        "vibration_rms_mm_s": QuantityValue(value=m.vibration_rms_mm_s, unit="mm/s RMS"),
+                        "evidence_verified_count": QuantityValue(value=m.evidence_verified_count, unit="count"),
+                    },
+                    validation_checks=m_checks,
+                    missing_information=m_missing,
+                    findings=m_findings,
+                    supporting_evidence=m_evd,
+                    human_approval=HumanApprovalStatus(
+                        calculation_mathematically_acceptable=m_math_ok,
+                        requirement_compliant=m_math_ok,
+                        evidence_verified=bool(m_evd) and all(r.verified for r in m_evd),
+                        engineering_reviewed=False,
+                        human_approved=False,
+                        engineering_approved=False,
+                        required_approver_role="COMMISSIONING_LEAD",
+                        rationale="Advisory only; mechanical release requires authorized Commissioning Lead sign-off.",
+                    ),
+                )
             )
-        )
 
     return ProjectEngineeringAssessmentsResponse(
         project_id=project.project_id,
@@ -548,6 +724,7 @@ def build_project_engineering_assessments(
         mathematically_acceptable_count=sum(
             1 for a in assessments if a.human_approval.calculation_mathematically_acceptable
         ),
+        missing_input_count=sum(1 for a in assessments if a.status == "MISSING_INPUTS"),
         engineering_approved_count=0,
         assessments=assessments,
         advisory_only=True,

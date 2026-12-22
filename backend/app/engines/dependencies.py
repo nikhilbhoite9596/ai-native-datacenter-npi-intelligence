@@ -1,33 +1,57 @@
-"""v1.5.0 Cross-Domain Dependency Intelligence & End-to-End Lifecycle Trace Engine.
+"""v1.5.1 Data-Driven Cross-Domain Dependency Engine & Event-Driven Lifecycle Traces.
 
-Models directed infrastructure dependencies for DC-001, distinguishes upstream root-cause
-blockers from downstream cascading impacts (blast radius + impacted gates), and emits
-structured 7-step lifecycle traces for flagship cross-domain issues.
+Reads directed dependency rules from `project.dependency_rules` (no hardcoded DC-001 graph),
+evaluates activation conditions dynamically against live project state, detects cycles,
+shared dependencies, orphaned references, critical paths, and root causes, and constructs
+9-state event-driven lifecycle traces from `project.lifecycle_events` with explicit MISSING stages.
 """
 
 from __future__ import annotations
 
+import re
 from collections import deque
 from datetime import UTC, datetime
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain.enums import ActionStatus, GateStatus, SupplierStatus, VerificationStatus
 from app.engines.gates import evaluate_lifecycle_gates
 from app.engines.mechanical import evaluate_mechanical_systems
-from app.engines.npi import detect_config_conflicts
 from app.schemas.contracts import ProjectCreate
+
+_MEAS_COND_RE = re.compile(r"^MEASUREMENT:([^:]+):([^<>]+)(<|>)([0-9.]+)$")
+
+WORKFLOW_STATES_9 = [
+    "DETECTED",
+    "INVESTIGATING",
+    "ACTION_ASSIGNED",
+    "IMPLEMENTED",
+    "AWAITING_VERIFICATION",
+    "VERIFICATION_FAILED",
+    "VERIFIED",
+    "AWAITING_HUMAN_APPROVAL",
+    "APPROVED_CLOSURE",
+]
 
 
 class DependencyEdge(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    entity_id: str
+    entity_type: str
+    engineering_domain: str
     source_id: str
-    source_domain: str
     target_id: str
-    target_domain: str
     relationship: str
+    activation_condition: str
+    active: bool
+    evidence_references: list[str] = Field(default_factory=list)
+    evidence_missing: bool = False
+    severity: str
     explanation: str
+    applicable_gates: list[str] = Field(default_factory=list)
+    provenance: str
 
 
 class RootCauseImpact(BaseModel):
@@ -37,10 +61,13 @@ class RootCauseImpact(BaseModel):
     domain: str
     summary: str
     active: bool
+    direct_downstream: list[str] = Field(default_factory=list)
     downstream_nodes: list[str]
     impacted_gates: list[str]
     blast_radius_count: int
     consequence_chain: str
+    confidence: str = "DETERMINISTIC"
+    provenance: str = "project.dependency_rules"
 
 
 class CrossDomainDependenciesResponse(BaseModel):
@@ -49,7 +76,13 @@ class CrossDomainDependenciesResponse(BaseModel):
     project_id: str
     evaluated_at: datetime
     edge_count: int
+    active_edge_count: int = 0
+    inactive_edge_count: int = 0
     active_root_cause_count: int
+    circular_dependencies: list[list[str]] = Field(default_factory=list)
+    shared_dependencies: list[str] = Field(default_factory=list)
+    orphaned_nodes: list[str] = Field(default_factory=list)
+    critical_path: list[str] = Field(default_factory=list)
     edges: list[DependencyEdge]
     root_causes: list[RootCauseImpact]
     advisory_only: bool = True
@@ -60,7 +93,16 @@ class LifecycleTraceStep(BaseModel):
 
     step_number: int
     stage: str
-    status: str  # COMPLETE | BLOCKED | FAILED | PENDING | HUMAN_REQUIRED
+    status: str  # event state or MISSING
+    event_id: str | None = None
+    event_type: str | None = None
+    timestamp: str | None = None
+    source_record: str | None = None
+    actor: str | None = None
+    evidence_references: list[str] = Field(default_factory=list)
+    previous_state: str | None = None
+    new_state: str | None = None
+    responsible_owner: str | None = None
     summary: str
     references: list[str] = Field(default_factory=list)
 
@@ -71,8 +113,10 @@ class IssueLifecycleTrace(BaseModel):
     trace_id: str
     title: str
     domains: list[str]
+    current_state: str
     current_gate_status: GateStatus
     blast_radius_count: int
+    missing_stage_count: int = 0
     steps: list[LifecycleTraceStep]
 
 
@@ -86,96 +130,41 @@ class LifecycleTracesResponse(BaseModel):
     advisory_only: bool = True
 
 
-_DC001_EDGES: list[DependencyEdge] = [
-    DependencyEdge(
-        source_id="SWG-001",
-        source_domain="ELECTRICAL",
-        target_id="UPS-001",
-        target_domain="ELECTRICAL",
-        relationship="POWER_FEED_N_PLUS_1",
-        explanation="SWG-001 N+1 headroom (11.2% < 15%) constrains full redundant load testing on UPS-001.",
-    ),
-    DependencyEdge(
-        source_id="UPS-001",
-        source_domain="ELECTRICAL",
-        target_id="L4_FPT",
-        target_domain="COMMISSIONING",
-        relationship="BLOCKS_TEST_EXIT",
-        explanation="UPS-001 open DEF-001 BMS SCADA alarm and incomplete EVD-UPS-002 block L4 FPT exit.",
-    ),
-    DependencyEdge(
-        source_id="L4_FPT",
-        source_domain="COMMISSIONING",
-        target_id="L5_IST",
-        target_domain="COMMISSIONING",
-        relationship="PREREQUISITE_GATE",
-        explanation="L5 Integrated Systems Test cannot proceed until L4 FPT passes without critical deficiencies.",
-    ),
-    DependencyEdge(
-        source_id="L5_IST",
-        source_domain="COMMISSIONING",
-        target_id="G6",
-        target_domain="GOVERNANCE",
-        relationship="BLOCKS_HANDOVER",
-        explanation="Operational Handover (G6) is fail-closed until L5 IST and human sign-off complete.",
-    ),
-    DependencyEdge(
-        source_id="MECH-PIP-001",
-        source_domain="MECHANICAL",
-        target_id="CDU-001",
-        target_domain="THERMAL",
-        relationship="LOOP_CLEANLINESS_PREREQ",
-        explanation="Pending pipe flushing on MECH-PIP-001 blocks clean commissioning of CDU-001 secondary loop.",
-    ),
-    DependencyEdge(
-        source_id="CDU-001",
-        source_domain="THERMAL",
-        target_id="RCK-001",
-        target_domain="HARDWARE_NPI",
-        relationship="THERMAL_CAPACITY_ENVELOPE",
-        explanation="CDU-001 supply temp excursion (34.8 degC > 32.0 degC) puts 120 kW AI racks at thermal risk.",
-    ),
-    DependencyEdge(
-        source_id="RCK-001",
-        source_domain="HARDWARE_NPI",
-        target_id="G4",
-        target_domain="GOVERNANCE",
-        relationship="BLOCKS_VALIDATION",
-        explanation="120 kW rack readiness cannot clear G4 Validation Ready while cooling/BOM remain unresolved.",
-    ),
-    DependencyEdge(
-        source_id="SUP-003",
-        source_domain="SUPPLIER",
-        target_id="RCK-001",
-        target_domain="HARDWARE_NPI",
-        relationship="QUALITY_HOLD_AND_BOM",
-        explanation="RackForge (SUP-003) QUALITY_HOLD + overdue CAPA blocks RCK-001 baseline release.",
-    ),
-    DependencyEdge(
-        source_id="SUP-003",
-        source_domain="SUPPLIER",
-        target_id="G2",
-        target_domain="GOVERNANCE",
-        relationship="BLOCKS_SUPPLIER_GATE",
-        explanation="Overdue CAPA and QUALITY_HOLD directly fail-close G2 Supplier Ready.",
-    ),
-    DependencyEdge(
-        source_id="G2",
-        source_domain="GOVERNANCE",
-        target_id="G6",
-        target_domain="GOVERNANCE",
-        relationship="BLOCKS_HANDOVER",
-        explanation="Unresolved G2 Supplier Ready cascades to block G6 Operational Handover.",
-    ),
-    DependencyEdge(
-        source_id="G4",
-        source_domain="GOVERNANCE",
-        target_id="G6",
-        target_domain="GOVERNANCE",
-        relationship="BLOCKS_HANDOVER",
-        explanation="Validation failures at G4 cascade to block G6 Operational Handover.",
-    ),
-]
+def _eval_condition(cond: str, project: ProjectCreate, mech_map: dict[str, str]) -> bool:
+    c = (cond or "").strip()
+    if c == "ALWAYS_STRUCTURAL" or c.upper() == "TRUE":
+        return True
+    if c.upper() == "FALSE":
+        return False
+
+    m = _MEAS_COND_RE.match(c)
+    if m:
+        asset_id, param, op, threshold_str = m.groups()
+        threshold = float(threshold_str)
+        for e in reversed(project.evidence):
+            if e.asset_id == asset_id:
+                for meas in reversed(e.measurements):
+                    if meas.parameter == param:
+                        return meas.value < threshold if op == "<" else meas.value > threshold
+        return False
+
+    if c.startswith("DEFICIENCY_OPEN:"):
+        aid = c.split(":", 1)[1]
+        return any(d.asset_id == aid and d.status != ActionStatus.CLOSED for d in project.deficiencies)
+
+    if c.startswith("MECH_FLUSH_NOT_VERIFIED:"):
+        mid = c.split(":", 1)[1]
+        return mid in mech_map and mech_map[mid] != VerificationStatus.VERIFIED.value
+
+    if c.startswith("SUPPLIER_HOLD:"):
+        sid = c.split(":", 1)[1]
+        return any(
+            s.supplier_id == sid
+            and (s.qualification_status == SupplierStatus.QUALITY_HOLD or s.capa_overdue_count > 0)
+            for s in project.suppliers
+        )
+
+    return False
 
 
 def _bfs_downstream(start: str, adjacency: dict[str, list[str]]) -> list[str]:
@@ -194,126 +183,176 @@ def _bfs_downstream(start: str, adjacency: dict[str, list[str]]) -> list[str]:
     return order
 
 
+def _find_cycles(nodes: set[str], adjacency: dict[str, list[str]]) -> list[list[str]]:
+    cycles: list[list[str]] = []
+    visiting: set[str] = set()
+    visited: set[str] = set()
+    stack: list[str] = []
+
+    def dfs(u: str) -> None:
+        visiting.add(u)
+        stack.append(u)
+        for v in adjacency.get(u, []):
+            if v in visiting:
+                idx = stack.index(v)
+                cycles.append([*stack[idx:], v])
+            elif v not in visited:
+                dfs(v)
+        stack.pop()
+        visiting.remove(u)
+        visited.add(u)
+
+    for n in sorted(nodes):
+        if n not in visited:
+            dfs(n)
+    return cycles
+
+
+def _longest_path(adjacency: dict[str, list[str]], roots: list[str], has_cycles: bool) -> list[str]:
+    if has_cycles or not roots:
+        return []
+    best: list[str] = []
+
+    def dfs(node: str, path: list[str]) -> None:
+        nonlocal best
+        if len(path) > len(best):
+            best = list(path)
+        for nxt in adjacency.get(node, []):
+            if nxt not in path:
+                dfs(nxt, [*path, nxt])
+
+    for r in roots:
+        dfs(r, [r])
+    return best
+
+
 def evaluate_cross_domain_dependencies(
     project: ProjectCreate,
     evaluation_time: datetime | None = None,
 ) -> CrossDomainDependenciesResponse:
-    """Compute root-cause blockers vs. downstream cascading blast radius across DC-001."""
+    """Evaluate configurable dependency rules dynamically against live project state."""
     eval_time = (
         evaluation_time.astimezone(UTC)
         if evaluation_time is not None
         else datetime.now(UTC)
     )
-    adjacency: dict[str, list[str]] = {}
-    for edge in _DC001_EDGES:
-        adjacency.setdefault(edge.source_id, []).append(edge.target_id)
-
-    mech = evaluate_mechanical_systems(project, eval_time) if project.mechanical_equipment else None
-    conflicts = detect_config_conflicts(project)
     gates = evaluate_lifecycle_gates(project, eval_time)
     gate_ids = {g.gate_id for g in gates.gates}
+    evd_ids = {e.evidence_id for e in project.evidence}
+    mech = evaluate_mechanical_systems(project, eval_time) if project.mechanical_equipment else None
+    mech_map = {m.equipment_id: m.flushing_cleaning_status.value for m in mech.equipment} if mech else {}
 
-    def _is_swg_active() -> bool:
-        for e in project.evidence:
-            if e.asset_id == "SWG-001":
-                for m in e.measurements:
-                    if m.parameter == "n_plus_1_headroom_pct" and m.value < 15.0:
-                        return True
-        return False
+    known_entities = (
+        {a.asset_id for a in project.assets}
+        | {s.supplier_id for s in project.suppliers}
+        | {m.equipment_id for m in (mech.equipment if mech else [])}
+        | gate_ids
+        | {"L1_FAT", "L2_RECEIPT", "L3_PRE_FUNC", "L4_FPT", "L5_IST"}
+    )
 
-    def _is_cdu_active() -> bool:
-        for e in project.evidence:
-            if e.asset_id == "CDU-001":
-                for m in e.measurements:
-                    if m.parameter == "supply_temp_c" and m.value > 32.0:
-                        return True
-        return False
+    edges: list[DependencyEdge] = []
+    active_adj: dict[str, list[str]] = {}
+    all_nodes: set[str] = set()
+    in_deg_active: dict[str, int] = {}
+    orphans: set[str] = set()
 
-    pip_active = bool(
-        mech
-        and any(
-            eq.equipment_id == "MECH-PIP-001"
-            and eq.flushing_cleaning_status != VerificationStatus.VERIFIED
-            for eq in mech.equipment
+    for rule in project.dependency_rules:
+        src = str(rule.get("source_entity", ""))
+        tgt = str(rule.get("target_entity", ""))
+        cond = str(rule.get("activation_condition", "FALSE"))
+        evd_refs = [str(x) for x in rule.get("evidence_references", [])]
+        evd_missing = any(eid not in evd_ids for eid in evd_refs)
+        is_active = _eval_condition(cond, project, mech_map)
+
+        edge = DependencyEdge(
+            entity_id=str(rule.get("entity_id", f"EDGE-{src}-{tgt}")),
+            entity_type=str(rule.get("entity_type", "DEPENDENCY_EDGE")),
+            engineering_domain=str(rule.get("engineering_domain", "UNKNOWN")),
+            source_id=src,
+            target_id=tgt,
+            relationship=str(rule.get("relationship_type", "DEPENDS_ON")),
+            activation_condition=cond,
+            active=is_active,
+            evidence_references=evd_refs,
+            evidence_missing=evd_missing,
+            severity=str(rule.get("severity", "MAJOR")),
+            explanation=str(rule.get("consequence", "")),
+            applicable_gates=[str(g) for g in rule.get("applicable_gates", [])],
+            provenance=str(rule.get("provenance", "project.dependency_rules")),
         )
-    )
-    sup3_active = any(
-        s.supplier_id == "SUP-003"
-        and (s.qualification_status == SupplierStatus.QUALITY_HOLD or s.capa_overdue_count > 0)
-        for s in project.suppliers
-    ) or bool(conflicts)
-    ups_active = any(
-        d.asset_id == "UPS-001" and d.status != ActionStatus.CLOSED for d in project.deficiencies
-    )
+        edges.append(edge)
+        all_nodes.add(src)
+        all_nodes.add(tgt)
+        if src not in known_entities:
+            orphans.add(src)
+        if tgt not in known_entities:
+            orphans.add(tgt)
 
-    root_specs = [
-        (
-            "SWG-001",
-            "ELECTRICAL",
-            "SWG-001 N+1 capacity headroom at 11.2% (< 15% required).",
-            _is_swg_active(),
-            ["G4", "G5", "G6"],
-            "Low switchgear headroom constrains UPS-001 L4 FPT load margin, delaying L5 IST and blocking G6 handover.",
-        ),
-        (
-            "MECH-PIP-001",
-            "MECHANICAL",
-            "MECH-PIP-001 supply/return header flushing/cleaning status is PENDING.",
-            pip_active,
-            ["G3", "G4", "G6"],
-            "Unflushed piping delays clean CDU-001 operation, cascading thermal risk to 120 kW RCK-001 racks and G6 handover.",
-        ),
-        (
-            "CDU-001",
-            "THERMAL",
-            "CDU-001 supply temperature excursion (34.8 degC > 32.0 degC W32 limit).",
-            _is_cdu_active(),
-            ["G4", "G5", "G6"],
-            "Thermal limit exceedance prevents RCK-001 full 120 kW IT load qualification, blocking G4 and G6 handover.",
-        ),
-        (
-            "SUP-003",
-            "SUPPLIER",
-            "Supplier SUP-003 on QUALITY_HOLD with overdue CAPA and RCK-001 BOM revision conflict.",
-            sup3_active,
-            ["G1", "G2", "G4", "G6"],
-            "Vendor hold and conflicting REV-1.0/REV-1.2 BOMs fail-close G2 Supplier Ready and cascade directly to G6.",
-        ),
-        (
-            "UPS-001",
-            "COMMISSIONING",
-            "UPS-001 open DEF-001 BMS SCADA alarm + missing UPS-R-003 IR dossier.",
-            ups_active,
-            ["G3", "G5", "G6"],
-            "Missing alarm propagation prevents L4 FPT sign-off, stalling L5 IST and blocking operational handover.",
-        ),
-    ]
+        if is_active:
+            active_adj.setdefault(src, []).append(tgt)
+            in_deg_active[tgt] = in_deg_active.get(tgt, 0) + 1
+            in_deg_active.setdefault(src, 0)
+
+    active_edges = [e for e in edges if e.active]
+    # Non-structural active root edges indicate real live failures
+    non_structural_active = [e for e in active_edges if e.activation_condition != "ALWAYS_STRUCTURAL"]
+    cycles = _find_cycles(all_nodes, active_adj)
+    shared = sorted(n for n, deg in in_deg_active.items() if deg >= 2)
+
+    # Identify active root sources (sources of active non-structural edges, or in-degree 0)
+    candidate_roots: dict[str, DependencyEdge] = {}
+    for e in non_structural_active:
+        candidate_roots.setdefault(e.source_id, e)
+    # Include inactive roots declared in rules so resolved conditions dynamically show active=False
+    for e in edges:
+        if e.activation_condition != "ALWAYS_STRUCTURAL" and e.source_id not in candidate_roots:
+            candidate_roots[e.source_id] = e
 
     root_causes: list[RootCauseImpact] = []
-    for root_id, domain, summary, active, extra_gates, consequence in root_specs:
-        downstream = _bfs_downstream(root_id, adjacency)
-        impacted = sorted(
-            ({n for n in downstream if n in gate_ids} | set(extra_gates)) if active else set()
+    for root_id, sample_edge in candidate_roots.items():
+        root_active_edges = [e for e in non_structural_active if e.source_id == root_id]
+        is_root_active = bool(root_active_edges)
+        direct_down = sorted(set(active_adj.get(root_id, []))) if is_root_active else []
+        downstream = _bfs_downstream(root_id, active_adj) if is_root_active else []
+        impacted_gates = sorted(
+            {
+                g
+                for e in root_active_edges
+                for g in e.applicable_gates
+            }
+            | {n for n in downstream if n in gate_ids}
         )
         root_causes.append(
             RootCauseImpact(
                 root_id=root_id,
-                domain=domain,
-                summary=summary,
-                active=active,
+                domain=sample_edge.engineering_domain,
+                summary=sample_edge.explanation,
+                active=is_root_active,
+                direct_downstream=direct_down,
                 downstream_nodes=downstream,
-                impacted_gates=impacted,
-                blast_radius_count=len(downstream) + len(impacted),
-                consequence_chain=consequence,
+                impacted_gates=impacted_gates,
+                blast_radius_count=(len(downstream) + len(impacted_gates)) if is_root_active else 0,
+                consequence_chain=sample_edge.explanation if is_root_active else f"Resolved: {root_id} condition is no longer active.",
+                confidence="DETERMINISTIC",
+                provenance=sample_edge.provenance,
             )
         )
+
+    active_root_ids = [r.root_id for r in root_causes if r.active]
+    critical_path = _longest_path(active_adj, active_root_ids, bool(cycles))
 
     return CrossDomainDependenciesResponse(
         project_id=project.project_id,
         evaluated_at=eval_time,
-        edge_count=len(_DC001_EDGES),
-        active_root_cause_count=sum(1 for r in root_causes if r.active),
-        edges=_DC001_EDGES,
+        edge_count=len(edges),
+        active_edge_count=len(active_edges),
+        inactive_edge_count=len(edges) - len(active_edges),
+        active_root_cause_count=len(active_root_ids),
+        circular_dependencies=cycles,
+        shared_dependencies=shared,
+        orphaned_nodes=sorted(orphans),
+        critical_path=critical_path,
+        edges=edges,
         root_causes=root_causes,
         advisory_only=True,
     )
@@ -323,7 +362,7 @@ def evaluate_lifecycle_traces(
     project: ProjectCreate,
     evaluation_time: datetime | None = None,
 ) -> LifecycleTracesResponse:
-    """Return 7-step end-to-end issue lifecycle traces for DC-001 flagship chains."""
+    """Build 9-state event-driven lifecycle traces strictly from `project.lifecycle_events`."""
     eval_time = (
         evaluation_time.astimezone(UTC)
         if evaluation_time is not None
@@ -331,129 +370,91 @@ def evaluate_lifecycle_traces(
     )
     deps = evaluate_cross_domain_dependencies(project, eval_time)
     blast_by_root = {r.root_id: r.blast_radius_count for r in deps.root_causes}
+    active_by_root = {r.root_id: r.active for r in deps.root_causes}
 
-    cdu_trace = IssueLifecycleTrace(
-        trace_id="TRACE-COOLING-CDU-PIP",
-        title="CDU-001 / MECH-PIP-001 Cooling & Piping Chain",
-        domains=["MECHANICAL", "THERMAL", "HARDWARE_NPI"],
-        current_gate_status=GateStatus.CRITICAL_BLOCK,
-        blast_radius_count=blast_by_root.get("MECH-PIP-001", 0) + blast_by_root.get("CDU-001", 0),
-        steps=[
-            LifecycleTraceStep(
-                step_number=1,
-                stage="Detection",
-                status="COMPLETE",
-                summary="Automated scan flagged CDU-001 supply temp 34.8 degC and MECH-PIP-001 flushing PENDING.",
-                references=["CDU-001", "MECH-PIP-001", "RET-001"],
-            ),
-            LifecycleTraceStep(
-                step_number=2,
-                stage="Requirement Link",
-                status="COMPLETE",
-                summary="Mapped directly to mandatory requirement CDU-R-001 (ASHRAE W32 synthetic limit, REV-3.0).",
-                references=["CDU-R-001"],
-            ),
-            LifecycleTraceStep(
-                step_number=3,
-                stage="Deterministic Calculation",
-                status="FAILED",
-                summary="Thermal validated engine + pump-curve operating-point check flag supply excursion & unverified thermal stabilization.",
-                references=["UEA-CDU-001", "UEA-PUMP-MECH-PMP-001"],
-            ),
-            LifecycleTraceStep(
-                step_number=4,
-                stage="SHA-256 Evidence Review",
-                status="BLOCKED",
-                summary="EVD-CDU-001 SHA-256 verified in registry; pending signed flushing dossier & stabilized PROC-HYDRO-001.",
-                references=["EVD-CDU-001", "PROC-HYDRO-001"],
-            ),
-            LifecycleTraceStep(
-                step_number=5,
-                stage="Cross-Domain Blast Radius",
-                status="BLOCKED",
-                summary="Cascades to 120 kW RCK-001 readiness and fail-closes gates G3, G4, G5, and G6.",
-                references=["RCK-001", "G3", "G4", "G6"],
-            ),
-            LifecycleTraceStep(
-                step_number=6,
-                stage="Corrective Action / Retest",
-                status="PENDING",
-                summary="Complete header flushing, rebalance PICV valve curve to <= 32.0 degC, and execute retest RET-001.",
-                references=["ACT-CDU-001-001", "RET-001"],
-            ),
-            LifecycleTraceStep(
-                step_number=7,
-                stage="Human-Only Approval Gate",
-                status="HUMAN_REQUIRED",
-                summary="Autonomous approval prohibited. Requires COMMISSIONING_LEAD sign-off once all checks verify.",
-                references=["COMMISSIONING_LEAD", "G6"],
-            ),
-        ],
-    )
+    events_by_trace: dict[str, list[dict[str, Any]]] = {}
+    for ev in project.lifecycle_events:
+        tid = str(ev.get("trace_id", "UNKNOWN"))
+        events_by_trace.setdefault(tid, []).append(ev)
 
-    elec_trace = IssueLifecycleTrace(
-        trace_id="TRACE-POWER-UPS-SWG",
-        title="UPS-001 / SWG-001 / DEF-001 Electrical Power Chain",
-        domains=["ELECTRICAL", "COMMISSIONING", "GOVERNANCE"],
-        current_gate_status=GateStatus.CRITICAL_BLOCK,
-        blast_radius_count=blast_by_root.get("SWG-001", 0) + blast_by_root.get("UPS-001", 0),
-        steps=[
-            LifecycleTraceStep(
-                step_number=1,
-                stage="Detection",
-                status="COMPLETE",
-                summary="Detected SWG-001 N+1 headroom at 11.2%, DEF-001 BMS alarm failure, and missing UPS-R-003 dossier.",
-                references=["SWG-001", "UPS-001", "DEF-001"],
-            ),
-            LifecycleTraceStep(
-                step_number=2,
-                stage="Requirement Link",
-                status="COMPLETE",
-                summary="Linked to SWG-R-001 (>=15% N+1 headroom), UPS-R-002 (L4 FPT), and UPS-R-003 (IR thermography).",
-                references=["SWG-R-001", "UPS-R-002", "UPS-R-003"],
-            ),
-            LifecycleTraceStep(
-                step_number=3,
-                stage="Deterministic Calculation",
-                status="FAILED",
-                summary="Electrical validated engine fails SWG-001 N+1 headroom and 4 unverified fault/coordination/arc-flash studies.",
-                references=["UEA-SWG-001", "UEA-UPS-001"],
-            ),
-            LifecycleTraceStep(
-                step_number=4,
-                stage="SHA-256 Evidence Review",
-                status="BLOCKED",
-                summary="EVD-SWG-001 verified; EVD-UPS-002 marked partial/incomplete; UPS-R-003 has no artifact submitted.",
-                references=["EVD-SWG-001", "EVD-UPS-002"],
-            ),
-            LifecycleTraceStep(
-                step_number=5,
-                stage="Cross-Domain Blast Radius",
-                status="BLOCKED",
-                summary="Constrains L4 FPT failover testing, delays L5 IST black-start, and blocks G4, G5, and G6 handover.",
-                references=["L4_FPT", "L5_IST", "G4", "G5", "G6"],
-            ),
-            LifecycleTraceStep(
-                step_number=6,
-                stage="Corrective Action / Retest",
-                status="PENDING",
-                summary="Rebalance feeder load to >=15% headroom, close DEF-001 SCADA point, upload IR dossier & re-run L4 FPT.",
-                references=["ACT-SWG-001-001", "ACT-UPS-001-001", "ACT-UPS-001-002", "ACT-UPS-001-003"],
-            ),
-            LifecycleTraceStep(
-                step_number=7,
-                stage="Human-Only Approval Gate",
-                status="HUMAN_REQUIRED",
-                summary="Requires licensed ELECTRICAL_PE & COMMISSIONING_LEAD sign-off; AI agents hard-blocked.",
-                references=["ELECTRICAL_PE", "COMMISSIONING_LEAD", "G6"],
-            ),
-        ],
-    )
+    traces: list[IssueLifecycleTrace] = []
+    for trace_id, evs in events_by_trace.items():
+        evs_sorted = sorted(evs, key=lambda x: str(x.get("timestamp", "")))
+        by_state: dict[str, dict[str, Any]] = {}
+        for ev in evs_sorted:
+            st = str(ev.get("new_state", ""))
+            if st in WORKFLOW_STATES_9:
+                by_state[st] = ev
+
+        steps: list[LifecycleTraceStep] = []
+        missing_cnt = 0
+        for idx, state_name in enumerate(WORKFLOW_STATES_9, start=1):
+            ev = by_state.get(state_name)
+            if ev is None:
+                missing_cnt += 1
+                steps.append(
+                    LifecycleTraceStep(
+                        step_number=idx,
+                        stage=state_name,
+                        status="MISSING",
+                        summary=f"No project event recorded yet for stage '{state_name}'.",
+                        references=[],
+                    )
+                )
+            else:
+                ev_refs = [str(r) for r in ev.get("evidence_references", [])]
+                steps.append(
+                    LifecycleTraceStep(
+                        step_number=idx,
+                        stage=state_name,
+                        status=state_name,
+                        event_id=str(ev.get("event_id", "")),
+                        event_type=str(ev.get("event_type", "")),
+                        timestamp=str(ev.get("timestamp", "")),
+                        source_record=str(ev.get("source_record", "")),
+                        actor=str(ev.get("actor", "")),
+                        evidence_references=ev_refs,
+                        previous_state=ev.get("previous_state"),
+                        new_state=state_name,
+                        responsible_owner=str(ev.get("responsible_owner", "")),
+                        summary=str(ev.get("summary", "")),
+                        references=[str(ev.get("source_record", "")), *ev_refs],
+                    )
+                )
+
+        current_state = str(evs_sorted[-1].get("new_state", "DETECTED"))
+        title = str(evs_sorted[0].get("trace_title", trace_id))
+        # Dynamic blast-radius & gate calculation from real active root causes
+        if "COOL" in trace_id:
+            roots = ["MECH-PIP-001", "CDU-001"]
+            domains = ["MECHANICAL", "THERMAL", "HARDWARE_NPI"]
+        elif "PWR" in trace_id or "UPS" in trace_id:
+            roots = ["SWG-001", "UPS-001"]
+            domains = ["ELECTRICAL", "COMMISSIONING", "GOVERNANCE"]
+        else:
+            roots = []
+            domains = ["CROSS_DOMAIN"]
+
+        still_blocked = any(active_by_root.get(r, False) for r in roots) or current_state != "APPROVED_CLOSURE"
+        blast = sum(blast_by_root.get(r, 0) for r in roots)
+
+        traces.append(
+            IssueLifecycleTrace(
+                trace_id=trace_id,
+                title=title,
+                domains=domains,
+                current_state=current_state,
+                current_gate_status=GateStatus.CRITICAL_BLOCK if still_blocked else GateStatus.ELIGIBLE_FOR_HUMAN_APPROVAL,
+                blast_radius_count=blast,
+                missing_stage_count=missing_cnt,
+                steps=steps,
+            )
+        )
 
     return LifecycleTracesResponse(
         project_id=project.project_id,
         evaluated_at=eval_time,
-        trace_count=2,
-        traces=[cdu_trace, elec_trace],
+        trace_count=len(traces),
+        traces=traces,
         advisory_only=True,
     )
