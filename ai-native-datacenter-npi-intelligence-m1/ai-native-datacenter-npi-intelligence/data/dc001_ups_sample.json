@@ -1,0 +1,167 @@
+{
+  "project_id": "DC-001",
+  "name": "Project DC-001: Critical Infrastructure Readiness (Synthetic)",
+  "site": "Austin",
+  "facility": "Building-01",
+  "synthetic_data_flag": true,
+  "assets": [
+    {
+      "asset_id": "UPS-001",
+      "name": "2.5 MW Modular Uninterruptible Power Supply \u2014 Train A",
+      "system": "Electrical",
+      "subsystem": "UPS",
+      "supplier": "Apex Power Systems (Synthetic)",
+      "site": "Austin",
+      "facility": "Building-01",
+      "target_cx_level": "L4_FPT"
+    }
+  ],
+  "requirements": [
+    {
+      "requirement_id": "UPS-R-001",
+      "asset_id": "UPS-001",
+      "title": "L1 Factory Acceptance Load Bank Test (100% Rated Load)",
+      "cx_level": "L1_FAT",
+      "required_spec_revision": "REV-2.1",
+      "mandatory": true,
+      "requires_calibration": true,
+      "acceptance_limits": {
+        "efficiency_pct": {
+          "min_value": 95.5,
+          "max_value": 100.0,
+          "expected_unit": "%"
+        },
+        "thd_voltage_pct": {
+          "min_value": 0.0,
+          "max_value": 3.0,
+          "expected_unit": "%"
+        }
+      }
+    },
+    {
+      "requirement_id": "UPS-R-002",
+      "asset_id": "UPS-001",
+      "title": "L4 Functional Performance Transfer & Failover Test",
+      "cx_level": "L4_FPT",
+      "required_spec_revision": "REV-2.1",
+      "mandatory": true,
+      "requires_calibration": true,
+      "acceptance_limits": {
+        "transfer_time_ms": {
+          "min_value": 0.0,
+          "max_value": 4.0,
+          "expected_unit": "ms"
+        }
+      }
+    },
+    {
+      "requirement_id": "UPS-R-003",
+      "asset_id": "UPS-001",
+      "title": "Supplier IR Thermography & Torque Verification Dossier",
+      "cx_level": "L3_PRE_FUNC",
+      "required_spec_revision": "REV-2.1",
+      "mandatory": true,
+      "requires_calibration": false,
+      "acceptance_limits": {}
+    },
+    {
+      "requirement_id": "UPS-R-004",
+      "asset_id": "UPS-001",
+      "title": "Battery Cabinet Thermal Envelope Validation",
+      "cx_level": "L4_FPT",
+      "required_spec_revision": "REV-2.1",
+      "mandatory": true,
+      "requires_calibration": true,
+      "acceptance_limits": {
+        "battery_cabinet_temp_c": {
+          "min_value": 18.0,
+          "max_value": 28.0,
+          "expected_unit": "degC"
+        }
+      }
+    }
+  ],
+  "evidence": [
+    {
+      "evidence_id": "EVD-0001",
+      "title": "UPS-001 L1 FAT Load Bank Report",
+      "asset_id": "UPS-001",
+      "requirement_id": "UPS-R-001",
+      "cx_level": "L1_FAT",
+      "spec_revision": "REV-2.1",
+      "source_supplier": "Apex Power Systems (Synthetic)",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "submitted_at": "2026-12-10T15:00:00Z",
+      "calibration_valid_until": "2027-06-30T00:00:00Z",
+      "is_complete": true,
+      "measurements": [
+        {
+          "measurement_id": "MEAS-001",
+          "asset_id": "UPS-001",
+          "test_run_id": "UPS-FAT-001",
+          "parameter": "efficiency_pct",
+          "value": 96.4,
+          "unit": "%",
+          "recorded_at": "2026-12-10T14:15:00Z"
+        },
+        {
+          "measurement_id": "MEAS-002",
+          "asset_id": "UPS-001",
+          "test_run_id": "UPS-FAT-001",
+          "parameter": "thd_voltage_pct",
+          "value": 1.8,
+          "unit": "%",
+          "recorded_at": "2026-12-10T14:20:00Z"
+        }
+      ]
+    },
+    {
+      "evidence_id": "EVD-0002",
+      "title": "UPS-001 L4 Functional Transfer Test (Draft \u2014 Partial Run)",
+      "asset_id": "UPS-001",
+      "requirement_id": "UPS-R-002",
+      "cx_level": "L4_FPT",
+      "spec_revision": "REV-2.1",
+      "source_supplier": "Apex Power Systems (Synthetic)",
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "submitted_at": "2026-12-18T18:30:00Z",
+      "calibration_valid_until": "2027-06-30T00:00:00Z",
+      "is_complete": false,
+      "measurements": [
+        {
+          "measurement_id": "MEAS-003",
+          "asset_id": "UPS-001",
+          "test_run_id": "UPS-FPT-001",
+          "parameter": "transfer_time_ms",
+          "value": 2.4,
+          "unit": "ms",
+          "recorded_at": "2026-12-18T18:00:00Z"
+        }
+      ]
+    },
+    {
+      "evidence_id": "EVD-0004",
+      "title": "UPS-001 Battery Cabinet Thermal Soak Log",
+      "asset_id": "UPS-001",
+      "requirement_id": "UPS-R-004",
+      "cx_level": "L4_FPT",
+      "spec_revision": "REV-2.1",
+      "source_supplier": "Apex Power Systems (Synthetic)",
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "submitted_at": "2026-12-19T12:00:00Z",
+      "calibration_valid_until": "2027-06-30T00:00:00Z",
+      "is_complete": true,
+      "measurements": [
+        {
+          "measurement_id": "MEAS-004",
+          "asset_id": "UPS-001",
+          "test_run_id": "UPS-FPT-002",
+          "parameter": "battery_cabinet_temp_c",
+          "value": 31.4,
+          "unit": "degC",
+          "recorded_at": "2026-12-19T11:45:00Z"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DataCenter IQ — AI-Native Infrastructure Intelligence</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    :root { --bg:#0b1120; --panel:#111827; --border:#1f2937; --text:#f3f4f6; --muted:#9ca3af; --accent:#38bdf8; --danger:#ef4444; --warn:#f59e0b; --ok:#10b981; }
+    * { box-sizing: border-box; font-family: Inter, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header { display:flex; justify-content:space-between; align-items:center; padding:16px 28px; border-bottom:1px solid var(--border); background:#0f172a; }
+    header h1 { margin:0; font-size:20px; letter-spacing:0.3px; }
+    .badge { padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; }
+    .badge-block { background:rgba(239,68,68,.2); color:#fca5a5; border:1px solid #ef4444; }
+    .badge-ok { background:rgba(16,185,129,.2); color:#6ee7b7; border:1px solid #10b981; }
+    main { max-width:1360px; margin:0 auto; padding:24px; display:grid; gap:20px; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:16px; }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:18px; }
+    .kpi-label { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:0.6px; }
+    .kpi-val { font-size:28px; font-weight:700; margin-top:6px; }
+    .grid-2 { display:grid; grid-template-columns:repeat(auto-fit, minmax(460px, 1fr)); gap:20px; }
+    h2 { margin:0 0 12px 0; font-size:16px; color:var(--accent); }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); }
+    th { color:var(--muted); font-weight:600; }
+    .agent-box { background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:10px; }
+    .btn { background:var(--accent); color:#0b1120; border:none; padding:8px 14px; border-radius:8px; font-weight:700; cursor:pointer; }
+    input, select { background:#0f172a; color:var(--text); border:1px solid var(--border); border-radius:6px; padding:6px 8px; }
+    .calc-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
+    .muted { color:var(--muted); font-size:12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>DataCenter IQ <span class="muted">| DC-001 Hyperscale AI Facility Readiness (Synthetic)</span></h1>
+    </div>
+    <span id="overall-badge" class="badge badge-block">LOADING...</span>
+  </header>
+  <main>
+    <section class="kpis">
+      <div class="card"><div class="kpi-label">NPI Readiness Score</div><div id="kpi-npi" class="kpi-val">--</div></div>
+      <div class="card"><div class="kpi-label">Assets Blocked</div><div id="kpi-blocked" class="kpi-val">--</div></div>
+      <div class="card"><div class="kpi-label">Config Conflicts</div><div id="kpi-conflicts" class="kpi-val">--</div></div>
+      <div class="card"><div class="kpi-label">Open Critical Items</div><div id="kpi-open" class="kpi-val">--</div></div>
+      <div class="card"><div class="kpi-label">Handover Ready</div><div id="kpi-handover" class="kpi-val">--</div></div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card"><h2>Asset NPI Readiness Breakdown</h2><div id="chart-npi" style="height:290px;"></div></div>
+      <div class="card"><h2>Engineering Risk Matrix (Severity vs Likelihood)</h2><div id="chart-risk" style="height:290px;"></div></div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <h2>Deterministic Electrical N+1 Calculator</h2>
+        <div class="calc-grid">
+          <label class="muted">Modules (N+1)<br><input id="el-mod" type="number" value="5" /></label>
+          <label class="muted">Module kW<br><input id="el-cap" type="number" value="500" /></label>
+          <label class="muted">Peak IT Load kW<br><input id="el-load" type="number" value="1780" /></label>
+          <label class="muted">Efficiency %<br><input id="el-eff" type="number" value="96.4" step="0.1" /></label>
+        </div>
+        <button class="btn" onclick="runElectrical()">Run Electrical Calculation</button>
+        <pre id="el-out" class="muted" style="margin-top:10px; white-space:pre-wrap;"></pre>
+      </div>
+      <div class="card">
+        <h2>Deterministic Liquid-Cooling Thermal Calculator</h2>
+        <div class="calc-grid">
+          <label class="muted">Rack Load kW<br><input id="th-load" type="number" value="1050" /></label>
+          <label class="muted">CDU Rated kW<br><input id="th-cap" type="number" value="1200" /></label>
+          <label class="muted">Supply Temp °C<br><input id="th-sup" type="number" value="34.8" step="0.1" /></label>
+          <label class="muted">Delta-T °C<br><input id="th-dt" type="number" value="10.0" step="0.5" /></label>
+        </div>
+        <button class="btn" onclick="runThermal()">Run Thermal Calculation</button>
+        <pre id="th-out" class="muted" style="margin-top:10px; white-space:pre-wrap;"></pre>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Multi-Agent Engineering Analysis & Independent Critic (Advisory-Only)</h2>
+      <p id="ai-brief" style="margin-top:0;"></p>
+      <div id="ai-critic" class="agent-box"></div>
+      <div id="ai-specialists" class="grid-2"></div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <h2>Prioritized Open Items & Deficiencies</h2>
+        <table><thead><tr><th>ID</th><th>Asset</th><th>Severity</th><th>Owner</th><th>Description</th></tr></thead><tbody id="tbl-open"></tbody></table>
+      </div>
+      <div class="card">
+        <h2>Immutable Governance Audit Trail</h2>
+        <table><thead><tr><th>Event</th><th>Actor</th><th>Role</th><th>Outcome</th><th>Details</th></tr></thead><tbody id="tbl-audit"></tbody></table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    async function loadDashboard() {
+      const [npi, readiness, risks, cx, ai, openItems, audits] = await Promise.all([
+        fetch('/api/v1/projects/DC-001/npi/readiness').then(r => r.json()),
+        fetch('/api/v1/projects/DC-001/readiness').then(r => r.json()),
+        fetch('/api/v1/projects/DC-001/risks').then(r => r.json()),
+        fetch('/api/v1/projects/DC-001/commissioning').then(r => r.json()),
+        fetch('/api/v1/projects/DC-001/ai/analyze').then(r => r.json()),
+        fetch('/api/v1/projects/DC-001/npi/open-items').then(r => r.json()),
+        fetch('/api/v1/projects/DC-001/audit-events').then(r => r.json()),
+      ]);
+
+      document.getElementById('overall-badge').textContent = readiness.overall_gate_status;
+      document.getElementById('kpi-npi').textContent = npi.overall_npi_score + ' / 100';
+      document.getElementById('kpi-blocked').textContent = readiness.assets_blocked + ' / ' + readiness.assets_evaluated;
+      document.getElementById('kpi-conflicts').textContent = npi.config_conflict_count;
+      document.getElementById('kpi-open').textContent = npi.open_critical_items;
+      document.getElementById('kpi-handover').textContent = cx.handover_ready ? 'YES' : 'BLOCKED';
+
+      Plotly.newPlot('chart-npi', [{
+        x: npi.asset_scores.map(a => a.asset_id),
+        y: npi.asset_scores.map(a => a.npi_readiness_score),
+        type: 'bar',
+        marker: { color: npi.asset_scores.map(a => a.npi_readiness_score >= 80 ? '#10b981' : '#ef4444') }
+      }], {
+        paper_bgcolor: 'transparent', plot_bgcolor: 'transparent', font: { color: '#f3f4f6' },
+        margin: { t: 10, l: 40, r: 10, b: 40 }, yaxis: { range: [0, 100], title: 'Score' }
+      }, { displayModeBar: false });
+
+      Plotly.newPlot('chart-risk', [{
+        x: risks.map(r => r.likelihood_score),
+        y: risks.map(r => r.severity_score),
+        text: risks.map(r => r.risk_id + ' (' + r.asset_id + ')'),
+        mode: 'markers+text', textposition: 'top center',
+        marker: { size: risks.map(r => r.severity_score * r.likelihood_score * 1.6), color: '#f59e0b' }
+      }], {
+        paper_bgcolor: 'transparent', plot_bgcolor: 'transparent', font: { color: '#f3f4f6' },
+        margin: { t: 10, l: 45, r: 20, b: 45 },
+        xaxis: { range: [0.5, 5.5], title: 'Likelihood' }, yaxis: { range: [0.5, 5.5], title: 'Severity' }
+      }, { displayModeBar: false });
+
+      document.getElementById('ai-brief').textContent = ai.executive_brief;
+      document.getElementById('ai-critic').innerHTML =
+        `<strong>${ai.critic_review.critic_agent}</strong> — Verified: ${ai.critic_review.passed_verification} | Can Override Gate: ${ai.critic_review.can_override_deterministic_gate}`;
+      document.getElementById('ai-specialists').innerHTML = ai.specialist_outputs.map(s =>
+        `<div class="agent-box"><strong>${s.agent_name}</strong> <span class="muted">(${s.domain})</span><p style="margin:6px 0;">${s.summary}</p></div>`
+      ).join('');
+
+      document.getElementById('tbl-open').innerHTML = openItems.slice(0, 8).map(i =>
+        `<tr><td>${i.item_id}</td><td>${i.asset_id}</td><td>${i.severity}</td><td>${i.owner_role}</td><td>${i.description}</td></tr>`
+      ).join('');
+
+      document.getElementById('tbl-audit').innerHTML = audits.slice(0, 8).map(a =>
+        `<tr><td>${a.event_type}</td><td>${a.actor_id}</td><td>${a.actor_role}</td><td>${a.outcome}</td><td>${a.details}</td></tr>`
+      ).join('');
+
+      await runElectrical();
+      await runThermal();
+    }
+
+    async function runElectrical() {
+      const res = await fetch('/api/v1/calculations/electrical', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          asset_id: 'SWG-001',
+          total_modules: Number(document.getElementById('el-mod').value),
+          module_capacity_kw: Number(document.getElementById('el-cap').value),
+          peak_it_load_kw: Number(document.getElementById('el-load').value),
+          ups_efficiency_pct: Number(document.getElementById('el-eff').value)
+        })
+      }).then(r => r.json());
+      document.getElementById('el-out').textContent = JSON.stringify(res, null, 2);
+    }
+
+    async function runThermal() {
+      const res = await fetch('/api/v1/calculations/thermal', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          asset_id: 'CDU-001',
+          rack_heat_load_kw: Number(document.getElementById('th-load').value),
+          cdu_rated_capacity_kw: Number(document.getElementById('th-cap').value),
+          supply_temp_c: Number(document.getElementById('th-sup').value),
+          delta_t_c: Number(document.getElementById('th-dt').value)
+        })
+      }).then(r => r.json());
+      document.getElementById('th-out').textContent = JSON.stringify(res, null, 2);
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>
