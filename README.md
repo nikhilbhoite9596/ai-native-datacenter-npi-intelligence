@@ -11,6 +11,13 @@
 - **Versioned FastAPI Service (`backend/app/main.py`, `backend/app/api/v1/routes.py`)**: Full `/api/v1/` endpoints for projects, assets, suppliers, requirements, evidence, risks, readiness evaluation, human approvals, and immutable audit events.
 - **Comprehensive Synthetic Dataset (`data/synthetic/dc001/dc001_seed.json`)**: Fictional `DC-001` program with all 7 intentional failure modes (missing evidence, failed thermal validation, supplier NCR, electrical headroom constraint, thermal risk, commissioning deficiency, and conflicting hardware revisions).
 
+## v1.1 Deep Engineering Calculations & Eval Suite (Implemented & Verified)
+
+- **Advanced Electrical Engine (`POST /api/v1/calculations/electrical/advanced`)**: Extends N+1 capacity checks with IEEE 519 synthetic harmonic limits (`V_THD <= 3.0%`, `I_TDD <= 5.0%`), short-circuit AIC interrupting margin (`>= 15%`), and ambient temperature busbar derating. Preserves legacy `POST /api/v1/calculations/electrical`.
+- **Advanced Thermal & Liquid-Cooling Engine (`POST /api/v1/calculations/thermal/advanced`)**: Extends flow/ΔT/capacity envelope checks with selectable ASHRAE liquid-cooling classes (`W17`, `W27`, `W32`, `W45`), CDU secondary-loop ΔP vs. pump head margin (`kPa`), and hydrostatic/pneumatic leak-test pressure-decay checks. Preserves legacy `POST /api/v1/calculations/thermal`.
+- **Live OpenAI Agent Mode & Hardened Critic (`backend/app/agents/orchestrator.py`)**: Uses `deterministic-grounded-local` by default when `OPENAI_API_KEY` is unset, optionally switches to `openai-grounded-live` with strict timeout and typed Pydantic parsing when configured (with automatic deterministic fallback), and scans evidence `title`, `description`, and `raw_content` for multi-line, case-varied, and role-spoofing prompt-injection payloads with zero gate overrides.
+- **Automated Verification**: `ruff check app tests` (`All checks passed!`) and `pytest -v` (**135 passed**, including 122 parametrized engineering, adversarial governance, prompt-injection, OpenAI fallback, API contract, multi-project isolation, and audit reproducibility evals).
+
 ## Quick Start (Windows PowerShell)
 
 ```powershell

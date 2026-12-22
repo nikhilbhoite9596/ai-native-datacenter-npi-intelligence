@@ -59,6 +59,7 @@ class EvidenceIngestRequest(BaseModel):
     spec_revision: str = Field(..., min_length=1)
     supplier_id: str = Field(..., min_length=1)
     raw_content: str = Field(..., min_length=1)
+    description: str | None = None
     is_complete: bool = True
     calibration_valid_until: datetime | None = None
 
@@ -154,5 +155,7 @@ def build_ingested_artifact(req: EvidenceIngestRequest) -> EvidenceArtifact:
         submitted_at=datetime.now(UTC),
         calibration_valid_until=req.calibration_valid_until,
         is_complete=req.is_complete,
+        description=req.description,
+        raw_content=req.raw_content,
         measurements=[],
     )

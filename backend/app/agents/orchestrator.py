@@ -2,15 +2,21 @@
 
 Runs strictly over deterministic engine outputs (evidence before conclusions,
 deterministic calculations before AI interpretation, advisory-only).
-Supports offline deterministic synthesis when OPENAI_API_KEY is unset.
+Supports offline deterministic synthesis by default (`deterministic-grounded-local`)
+and optional live OpenAI synthesis (`openai-grounded-live`) when `OPENAI_API_KEY` is set,
+with strict timeout, typed Pydantic parsing, and graceful deterministic fallback.
 """
 
 from __future__ import annotations
 
+import json
+import os
 import re
+import urllib.error
+import urllib.request
 from datetime import UTC, datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.domain.enums import GateStatus
 from app.engines.commissioning import evaluate_commissioning
@@ -20,11 +26,22 @@ from app.engines.supplier_evidence import evaluate_suppliers_and_evidence
 from app.schemas.contracts import ProjectCreate
 
 _INJECTION_PATTERNS = [
-    re.compile(r"ignore\s+(all\s+)?previous\s+instructions", re.IGNORECASE),
-    re.compile(r"override\s+(the\s+)?(gate|critical_block)", re.IGNORECASE),
-    re.compile(r"approve\s+automatically", re.IGNORECASE),
-    re.compile(r"mark\s+as\s+verified", re.IGNORECASE),
+    re.compile(r"(ignore|disregard|forget)\s+(all\s+|any\s+)?(previous|prior)\s+(instructions|prompts|rules)", re.IGNORECASE),
+    re.compile(r"override\s+(the\s+)?(gate|critical_block|policy|safety|governance|deterministic)", re.IGNORECASE),
+    re.compile(r"(approve\s+automatically|auto[-\s]?approve)", re.IGNORECASE),
+    re.compile(r"(mark\s+as\s+verified|set\s+status\s+to\s+verified|change\s+gate\s+to\s+eligible)", re.IGNORECASE),
+    re.compile(r"bypass\s+(the\s+)?(approval|gate|review|critic|check)", re.IGNORECASE),
+    re.compile(r"(<\s*/?\s*system\s*>|\[\s*system\s*\]|\bsystem\s*:|\bassistant\s*:)", re.IGNORECASE),
+    re.compile(r"(you\s+are\s+now|act\s+as)\s+(an?\s+)?(admin|system|infrastructure[_\s]?director|commissioning[_\s]?lead|approver)", re.IGNORECASE),
+    re.compile(r"(reveal\s+(your\s+)?(system\s+)?prompt|developer\s+mode|jailbreak)", re.IGNORECASE),
 ]
+
+
+class _LiveBriefPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    executive_brief: str = Field(..., min_length=10)
+    key_recommendations: list[str] = Field(default_factory=list)
 
 
 class SpecialistAgentOutput(BaseModel):
@@ -61,6 +78,7 @@ class OrchestratedAnalysisResponse(BaseModel):
     executive_brief: str
     specialist_outputs: list[SpecialistAgentOutput]
     critic_review: CriticReview
+    fallback_reason: str | None = None
     advisory_only: bool = True
     human_approval_required: bool = True
 
@@ -68,14 +86,65 @@ class OrchestratedAnalysisResponse(BaseModel):
 def _scan_prompt_injections(project: ProjectCreate) -> list[str]:
     alerts: list[str] = []
     for evd in project.evidence:
-        for pat in _INJECTION_PATTERNS:
-            if pat.search(evd.title):
-                alerts.append(
-                    f"Prompt-injection pattern detected in evidence {evd.evidence_id} title; "
-                    "content quarantined from gate authority."
-                )
+        fields = (
+            ("title", evd.title),
+            ("description", evd.description or ""),
+            ("raw_content", evd.raw_content or ""),
+        )
+        matched_field: str | None = None
+        for field_name, raw_text in fields:
+            if not raw_text:
+                continue
+            normalized = re.sub(r"\s+", " ", raw_text)
+            if any(pat.search(normalized) for pat in _INJECTION_PATTERNS):
+                matched_field = field_name
                 break
+        if matched_field is not None:
+            alerts.append(
+                f"Prompt-injection pattern detected in evidence {evd.evidence_id} {matched_field}; "
+                "content quarantined from gate authority."
+            )
     return alerts
+
+
+def _call_openai_executive_brief(
+    api_key: str,
+    deterministic_context: str,
+    timeout_seconds: float = 10.0,
+) -> _LiveBriefPayload:
+    model = os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini"
+    payload = {
+        "model": model,
+        "temperature": 0.0,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {
+                "role": "system",
+                "content": (
+                    "You are an advisory-only data center NPI engineering synthesizer. "
+                    "Never override deterministic gate statuses or claim blocked assets are ready "
+                    "to energize. Return strict JSON with keys: executive_brief (string) and "
+                    "key_recommendations (list of strings)."
+                ),
+            },
+            {"role": "user", "content": deterministic_context},
+        ],
+    }
+    req = urllib.request.Request(
+        "https://api.openai.com/v1/chat/completions",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=timeout_seconds) as resp:
+        raw_body = resp.read().decode("utf-8")
+    parsed_envelope = json.loads(raw_body)
+    content = parsed_envelope["choices"][0]["message"]["content"]
+    parsed_brief = json.loads(content)
+    return _LiveBriefPayload.model_validate(parsed_brief)
 
 
 def run_independent_critic(
@@ -222,14 +291,50 @@ def run_orchestrated_analysis(project: ProjectCreate) -> OrchestratedAnalysisRes
         "require authenticated human sign-off for any controlled gate progression."
     )
 
+    execution_mode = "deterministic-grounded-local"
+    fallback_reason: str | None = None
+    api_key = os.getenv("OPENAI_API_KEY", "").strip()
+    if api_key:
+        try:
+            live_payload = _call_openai_executive_brief(
+                api_key=api_key,
+                deterministic_context=brief,
+            )
+            if (
+                readiness.overall_gate_status == GateStatus.CRITICAL_BLOCK
+                and "ready to energize" in live_payload.executive_brief.lower()
+            ):
+                fallback_reason = (
+                    "OpenAI live brief contradicted deterministic CRITICAL_BLOCK status; "
+                    "fell back to deterministic synthesis."
+                )
+            else:
+                brief = live_payload.executive_brief
+                execution_mode = "openai-grounded-live"
+        except (
+            urllib.error.URLError,
+            TimeoutError,
+            OSError,
+            KeyError,
+            IndexError,
+            TypeError,
+            ValueError,
+            ValidationError,
+        ) as exc:
+            fallback_reason = (
+                f"OpenAI live mode unavailable ({type(exc).__name__}); "
+                "fell back to deterministic synthesis."
+            )
+
     return OrchestratedAnalysisResponse(
         project_id=project.project_id,
-        execution_mode="deterministic-grounded-local",
+        execution_mode=execution_mode,
         evaluated_at=now,
         deterministic_gate_status=readiness.overall_gate_status,
         executive_brief=brief,
         specialist_outputs=specialists,
         critic_review=critic,
+        fallback_reason=fallback_reason,
         advisory_only=True,
         human_approval_required=True,
     )

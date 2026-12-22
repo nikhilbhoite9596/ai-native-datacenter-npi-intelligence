@@ -114,6 +114,8 @@ class EvidenceArtifact(BaseModel):
     submitted_at: datetime
     calibration_valid_until: datetime | None = None
     is_complete: bool = True
+    description: str | None = None
+    raw_content: str | None = None
     measurements: list[Measurement] = Field(default_factory=list)
 
     @field_validator("sha256")

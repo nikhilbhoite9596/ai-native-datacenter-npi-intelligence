@@ -10,8 +10,11 @@ from app.agents.orchestrator import OrchestratedAnalysisResponse, run_orchestrat
 from app.db.repository import DataRepository
 from app.engines.commissioning import CommissioningOverview, evaluate_commissioning
 from app.engines.electrical import (
+    AdvancedElectricalCalcInput,
+    AdvancedElectricalCalcResult,
     ElectricalCalcInput,
     ElectricalCalcResult,
+    calculate_advanced_electrical,
     calculate_electrical_capacity,
 )
 from app.engines.npi import (
@@ -29,7 +32,14 @@ from app.engines.supplier_evidence import (
     build_ingested_artifact,
     evaluate_suppliers_and_evidence,
 )
-from app.engines.thermal import ThermalCalcInput, ThermalCalcResult, calculate_thermal_envelope
+from app.engines.thermal import (
+    AdvancedThermalCalcInput,
+    AdvancedThermalCalcResult,
+    ThermalCalcInput,
+    ThermalCalcResult,
+    calculate_advanced_thermal,
+    calculate_thermal_envelope,
+)
 from app.governance.policy import evaluate_human_approval
 from app.schemas.contracts import (
     ApprovalRequest,
@@ -186,9 +196,23 @@ def run_electrical_calc(payload: ElectricalCalcInput) -> ElectricalCalcResult:
     return calculate_electrical_capacity(payload)
 
 
+@router.post("/calculations/electrical/advanced", response_model=AdvancedElectricalCalcResult)
+def run_electrical_calc_advanced(
+    payload: AdvancedElectricalCalcInput,
+) -> AdvancedElectricalCalcResult:
+    return calculate_advanced_electrical(payload)
+
+
 @router.post("/calculations/thermal", response_model=ThermalCalcResult)
 def run_thermal_calc(payload: ThermalCalcInput) -> ThermalCalcResult:
     return calculate_thermal_envelope(payload)
+
+
+@router.post("/calculations/thermal/advanced", response_model=AdvancedThermalCalcResult)
+def run_thermal_calc_advanced(
+    payload: AdvancedThermalCalcInput,
+) -> AdvancedThermalCalcResult:
+    return calculate_advanced_thermal(payload)
 
 
 @router.get("/projects/{project_id}/commissioning", response_model=CommissioningOverview)
