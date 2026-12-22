@@ -283,6 +283,74 @@
     .author-badge:hover { border-color: var(--accent); color: var(--accent); }
 
     body.mode-pro .guided-only { display: none !important; }
+    body.mode-guided .pro-only { display: none !important; }
+
+    .tab-btn { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.15; }
+    .tab-btn .tab-sub { font-family: var(--mono); font-size: 9px; opacity: 0.72; letter-spacing: 0.4px; margin-top: 2px; text-transform: uppercase; }
+    .tab-btn.active .tab-sub { color: #051120; opacity: 0.85; }
+
+    .what-card {
+      background: linear-gradient(135deg, rgba(56,189,248,0.09), rgba(15,23,42,0.75));
+      border: 1px solid rgba(56,189,248,0.32);
+      border-radius: 12px; padding: 12px 16px;
+      display: flex; align-items: center; gap: 12px; font-size: 13px; color: #e2e8f0;
+    }
+    .what-badge {
+      font-family: var(--mono); font-size: 10px; font-weight: 700; text-transform: uppercase;
+      color: var(--accent); background: rgba(56,189,248,0.14); border: 1px solid rgba(56,189,248,0.4);
+      padding: 3px 8px; border-radius: 999px; white-space: nowrap; flex-shrink: 0;
+    }
+    .verdict-banner {
+      padding: 11px 14px; border-radius: 10px; font-size: 13px; font-weight: 600;
+      margin-bottom: 12px; border: 1px solid transparent; display: flex; align-items: center; gap: 10px;
+    }
+    .verdict-banner.pass { background: rgba(16,185,129,0.13); border-color: rgba(16,185,129,0.55); color: #a7f3d0; }
+    .verdict-banner.fail { background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.6); color: #fecaca; }
+
+    .preset-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+    details.tech-details {
+      background: rgba(9, 14, 26, 0.72); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 11px;
+    }
+    details.tech-details > summary {
+      cursor: pointer; font-size: 11.5px; font-weight: 600; color: var(--accent);
+      font-family: var(--mono); list-style: none; user-select: none;
+    }
+    details.tech-details > summary::-webkit-details-marker { display: none; }
+    details.tech-details[open] > summary { margin-bottom: 10px; }
+
+    .tour-highlight {
+      position: relative; z-index: 950 !important;
+      box-shadow: 0 0 0 3px #38bdf8, 0 0 32px rgba(56, 189, 248, 0.55) !important;
+      border-color: #38bdf8 !important;
+    }
+    .tour-backdrop {
+      position: fixed; inset: 0; background: rgba(2, 6, 15, 0.62);
+      z-index: 940; display: none;
+    }
+    .tour-backdrop.active { display: block; }
+    .tour-card {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      width: min(520px, calc(100vw - 28px)); z-index: 960; display: none;
+      background: #0b1325; border: 1px solid rgba(56,189,248,0.65);
+      border-radius: 14px; padding: 16px 18px;
+      box-shadow: 0 20px 55px rgba(0,0,0,0.75);
+    }
+    .tour-card.active { display: block; }
+    .tour-step-tag { font-family: var(--mono); font-size: 10.5px; color: var(--accent); font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; }
+    .tour-title { font-size: 15px; font-weight: 700; margin: 4px 0 6px; color: #f8fafc; }
+    .tour-body { font-size: 13px; color: #cbd5e1; margin: 0 0 12px; line-height: 1.48; }
+    .tour-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+    .toast {
+      position: fixed; bottom: 20px; right: 22px; z-index: 10000;
+      padding: 9px 14px; border-radius: 9px;
+      background: #0f172a; border: 1px solid rgba(16,185,129,0.65); color: #6ee7b7;
+      font-family: var(--mono); font-size: 11.5px; font-weight: 600;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease;
+      transform: translateY(8px);
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
     .helper-line {
       font-size: 12px; color: #bae6fd; margin: 4px 0 0;
       padding-left: 10px; border-left: 2px solid rgba(56, 189, 248, 0.55);
@@ -440,17 +508,30 @@
     </div>
 
     <nav class="nav-tabs" role="tablist">
-      <button class="tab-btn active" data-tab="mission" onclick="switchTab('mission')">Mission Control</button>
-      <button class="tab-btn" data-tab="simulators" onclick="switchTab('simulators')">Engineering Simulators</button>
-      <button class="tab-btn" data-tab="agents" onclick="switchTab('agents')">AI Agents &amp; Critic</button>
-      <button class="tab-btn" data-tab="governance" onclick="switchTab('governance')">Commissioning &amp; Governance</button>
+      <button id="nav-tab-mission" class="tab-btn active" data-tab="mission" onclick="switchTab('mission')">
+        <span>1. Overview &amp; Map</span>
+        <span class="tab-sub pro-only">Mission Control</span>
+      </button>
+      <button id="nav-tab-simulators" class="tab-btn" data-tab="simulators" onclick="switchTab('simulators')">
+        <span>2. Power &amp; Cooling Sim</span>
+        <span class="tab-sub pro-only">Safe Envelopes</span>
+      </button>
+      <button id="nav-tab-agents" class="tab-btn" data-tab="agents" onclick="switchTab('agents')">
+        <span>3. AI Review &amp; Critic</span>
+        <span class="tab-sub pro-only">Orchestration</span>
+      </button>
+      <button id="nav-tab-governance" class="tab-btn" data-tab="governance" onclick="switchTab('governance')">
+        <span>4. Safety Gates &amp; Sign-Off</span>
+        <span class="tab-sub pro-only">L1–L5 · G0–G6</span>
+      </button>
     </nav>
 
     <div class="topbar-right">
-      <div class="mode-switch" role="group" aria-label="Experience Mode">
-        <button id="mode-btn-guided" class="mode-btn active" onclick="setUXMode('guided')">Guided</button>
-        <button id="mode-btn-pro" class="mode-btn" onclick="setUXMode('pro')">Pro</button>
+      <div class="mode-switch" role="group" aria-label="Experience Mode" title="Switch between plain-English Guided mode and high-density Pro Engineer mode (Shortcut: G)">
+        <button id="mode-btn-guided" class="mode-btn active" onclick="setUXMode('guided')" title="Plain-English labels, guided tour, and collapsed technical jargon">Guided (Simple)</button>
+        <button id="mode-btn-pro" class="mode-btn" onclick="setUXMode('pro')" title="Full engineering codes, SHA-256 hashes, equations &amp; keyboard shortcuts">Pro (Engineer)</button>
       </div>
+      <button class="btn-ghost" onclick="copyExecutiveSummary()" title="Copy watermarked DC-001 status brief to clipboard">Copy Executive Summary</button>
       <a class="author-badge" href="https://github.com/nikhilbhoite9596/ai-native-datacenter-npi-intelligence" target="_blank" rel="noopener">Built by Nikhil Bhoite</a>
       <span id="global-gate-pill" class="pill pill-block">CRITICAL_BLOCK</span>
     </div>
@@ -465,9 +546,10 @@
           <div style="font-size:11.5px; color:#cbd5e1; margin-top:2px;">New here? Click any guided step below to see how fail-closed data center readiness works.</div>
         </div>
         <div class="quickstart-actions">
-          <button class="btn-ghost" onclick="guidedSeeBlocker()">1. See why DC-001 is blocked</button>
-          <button class="btn-ghost" onclick="guidedFixAll()">2. Simulate fixing all 4 blockers</button>
-          <button class="btn-ghost" onclick="guidedTestBlockedApproval()">3. Test a blocked approval</button>
+          <button class="btn" onclick="startTour()">Start 45-Second Guided Tour</button>
+          <button class="btn-ghost" onclick="guidedSeeBlocker()">1. See why it's stopped</button>
+          <button class="btn-ghost" onclick="guidedFixAll()">2. Try fixing all 4</button>
+          <button class="btn-ghost" onclick="guidedTestBlockedApproval()">3. Test blocked sign-off</button>
           <button class="btn-ghost" style="padding:5px 9px;" onclick="dismissQuickStart()" title="Dismiss Quick Start">✕</button>
         </div>
       </div>
@@ -484,7 +566,7 @@
         </div>
       </div>
       <div class="kpi-strip">
-        <div class="glass ring-card">
+        <div id="card-kpi-ring" class="glass ring-card">
           <div class="ring-wrap">
             <svg viewBox="0 0 80 80">
               <circle cx="40" cy="40" r="33" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="7" />
@@ -527,7 +609,7 @@
       </div>
 
       <!-- Simulate Remediation Bar -->
-      <div class="glass">
+      <div id="card-remediation" class="glass">
         <div class="section-head">
           <div>
             <h2>Simulate Remediation <span class="pill pill-warn" id="remed-stage-pill" style="margin-left:6px;">Stage: Proposed</span></h2>
@@ -586,7 +668,7 @@
       </div>
 
       <!-- Interactive Facility Digital Twin + Side Inspector -->
-      <div class="grid-twin">
+      <div id="card-digital-twin" class="grid-twin">
         <div class="glass">
           <div class="section-head">
             <div>
@@ -667,7 +749,7 @@
                 <rect class="node-body" id="body-SWG-001" x="180" y="70" width="152" height="84" rx="11" fill="#111c33" stroke="#ef4444" stroke-width="2" />
                 <text x="194" y="92" fill="#f1f5f9" font-family="JetBrains Mono" font-size="12.5" font-weight="700">SWG-001</text>
                 <circle id="dot-SWG-001" cx="316" cy="87" r="5" fill="#ef4444" />
-                <text x="194" y="109" fill="#94a3b8" font-family="Inter" font-size="10.5">MV Main Switchgear</text>
+                <text id="sub-SWG-001" x="194" y="109" fill="#94a3b8" font-family="Inter" font-size="10.5">Main Power Switchgear</text>
                 <text id="metric-SWG-001" x="194" y="128" fill="#fca5a5" font-family="JetBrains Mono" font-size="10">N+1: 11.2% (REQ ≥15%)</text>
                 <text id="score-SWG-001" x="194" y="143" fill="#64748b" font-family="JetBrains Mono" font-size="9.5">NPI: --/100 · L4_FPT</text>
               </g>
@@ -679,7 +761,7 @@
                 <rect class="node-body" id="body-UPS-001" x="386" y="70" width="152" height="84" rx="11" fill="#111c33" stroke="#ef4444" stroke-width="2" />
                 <text x="400" y="92" fill="#f1f5f9" font-family="JetBrains Mono" font-size="12.5" font-weight="700">UPS-001</text>
                 <circle id="dot-UPS-001" cx="522" cy="87" r="5" fill="#ef4444" />
-                <text x="400" y="109" fill="#94a3b8" font-family="Inter" font-size="10.5">2.5 MW Modular UPS</text>
+                <text id="sub-UPS-001" x="400" y="109" fill="#94a3b8" font-family="Inter" font-size="10.5">Backup Battery Power</text>
                 <text id="metric-UPS-001" x="400" y="128" fill="#fca5a5" font-family="JetBrains Mono" font-size="10">DEF-001 + Missing IR</text>
                 <text id="score-UPS-001" x="400" y="143" fill="#64748b" font-family="JetBrains Mono" font-size="9.5">NPI: --/100 · L4_FPT</text>
               </g>
@@ -691,7 +773,7 @@
                 <rect class="node-body" id="body-CDU-001" x="306" y="248" width="156" height="84" rx="11" fill="#111c33" stroke="#ef4444" stroke-width="2" />
                 <text x="320" y="270" fill="#f1f5f9" font-family="JetBrains Mono" font-size="12.5" font-weight="700">CDU-001</text>
                 <circle id="dot-CDU-001" cx="446" cy="265" r="5" fill="#ef4444" />
-                <text x="320" y="287" fill="#94a3b8" font-family="Inter" font-size="10.5">1.2 MW D2C Liquid CDU</text>
+                <text id="sub-CDU-001" x="320" y="287" fill="#94a3b8" font-family="Inter" font-size="10.5">Liquid Cooling Pump Unit</text>
                 <text id="metric-CDU-001" x="320" y="306" fill="#fca5a5" font-family="JetBrains Mono" font-size="10">Supply: 34.8°C (W32)</text>
                 <text id="score-CDU-001" x="320" y="321" fill="#64748b" font-family="JetBrains Mono" font-size="9.5">NPI: --/100 · L4_FPT</text>
               </g>
@@ -703,7 +785,7 @@
                 <rect class="node-body" id="body-RCK-001" x="612" y="128" width="174" height="144" rx="11" fill="#111c33" stroke="#ef4444" stroke-width="2" />
                 <text x="626" y="154" fill="#f1f5f9" font-family="JetBrains Mono" font-size="13" font-weight="700">RCK-001</text>
                 <circle id="dot-RCK-001" cx="768" cy="149" r="5" fill="#ef4444" />
-                <text x="626" y="172" fill="#94a3b8" font-family="Inter" font-size="11">120 kW AI Compute Rack</text>
+                <text id="sub-RCK-001" x="626" y="172" fill="#94a3b8" font-family="Inter" font-size="11">AI Server Rack (120 kW)</text>
                 <!-- Rack blade graphic -->
                 <rect x="626" y="186" width="146" height="8" rx="2" fill="#1e293b" />
                 <rect x="626" y="198" width="146" height="8" rx="2" fill="#1e293b" />
@@ -747,12 +829,16 @@
         </div>
       </div>
       <div class="next-step-bar">
-        <button class="btn" onclick="switchTab('simulators')">Next Step: Engineering Simulators →</button>
+        <button class="btn" onclick="switchTab('simulators')">Next: 2. Power &amp; Cooling Sim →</button>
       </div>
     </section>
 
     <!-- ===================== TAB 2: ENGINEERING SIMULATORS ===================== -->
     <section id="tab-simulators" class="tab-panel">
+      <div class="what-card guided-only">
+        <span class="what-badge">What this page does</span>
+        <span>Test "what-if" power and water-cooling scenarios safely in your browser. Slide any bar to see if the AI servers stay inside the green safe zone.</span>
+      </div>
       <div class="guided-only">
         <p class="helper-line">Drag any slider to watch the white dot move in or out of the green safe operating zone in real time.</p>
         <div class="glossary-row">
@@ -771,6 +857,13 @@
             <span class="sub">N+1 redundancy, IEEE 519 harmonic limits (V_THD ≤ 3.0%, I_TDD ≤ 5.0%), AIC fault interrupting margin (≥ 15%), and busbar ambient derating.</span>
           </div>
           <span id="el-overall-pill" class="pill pill-ok">VERIFIED</span>
+        </div>
+        <div id="el-verdict" class="verdict-banner pass guided-only">Checking power backup margin...</div>
+        <div class="preset-row guided-only">
+          <span style="font-size:11px; color:var(--dim); font-family:var(--mono);">Try a scenario:</span>
+          <button class="btn-ghost" onclick="applyElPreset('healthy')">Healthy Normal Operation</button>
+          <button class="btn-ghost" onclick="applyElPreset('overload')">Power Overload Failure</button>
+          <button class="btn-ghost" onclick="applyElPreset('edge')">Edge of Safety Limit</button>
         </div>
         <div class="grid-2" style="align-items:start;">
           <div>
@@ -818,6 +911,13 @@
             <span class="sub">ASHRAE W17 / W27 / W32 / W45 classes, CDU capacity margin, secondary-loop ΔP vs. pump head (200 kPa), and leak-test pressure decay.</span>
           </div>
           <span id="th-overall-pill" class="pill pill-block">FAILED</span>
+        </div>
+        <div id="th-verdict" class="verdict-banner fail guided-only">Checking liquid cooling envelope...</div>
+        <div class="preset-row guided-only">
+          <span style="font-size:11px; color:var(--dim); font-family:var(--mono);">Try a scenario:</span>
+          <button class="btn-ghost" onclick="applyThPreset('healthy')">Healthy Normal Operation</button>
+          <button class="btn-ghost" onclick="applyThPreset('overload')">Cooling Overload Failure</button>
+          <button class="btn-ghost" onclick="applyThPreset('edge')">Edge of Safety Limit</button>
         </div>
         <div class="grid-2" style="align-items:start;">
           <div>
@@ -868,13 +968,18 @@
           </div>
         </div>
       </div>
-      <div class="next-step-bar">
-        <button class="btn" onclick="switchTab('agents')">Next Step: AI Agents &amp; Critic →</button>
+      <div class="next-step-bar" style="justify-content:space-between;">
+        <button class="btn-ghost" onclick="switchTab('mission')">← Back: 1. Overview &amp; Map</button>
+        <button class="btn" onclick="switchTab('agents')">Next: 3. AI Review &amp; Critic →</button>
       </div>
     </section>
 
     <!-- ===================== TAB 3: AI AGENTS & CRITIC ===================== -->
     <section id="tab-agents" class="tab-panel">
+      <div class="what-card guided-only">
+        <span class="what-badge">What this page does</span>
+        <span>AI agents review the files and flag risks, but they are never allowed to press the launch button.</span>
+      </div>
       <div class="guided-only">
         <p class="helper-line">Math runs first, AI summarizes second, and an independent Critic double-checks every claim — AI can never approve equipment on its own.</p>
       </div>
@@ -928,13 +1033,18 @@
         </div>
         <div id="agents-grid" class="grid-3"></div>
       </div>
-      <div class="next-step-bar">
-        <button class="btn" onclick="switchTab('governance')">Next Step: Commissioning &amp; Governance →</button>
+      <div class="next-step-bar" style="justify-content:space-between;">
+        <button class="btn-ghost" onclick="switchTab('simulators')">← Back: 2. Power &amp; Cooling Sim</button>
+        <button class="btn" onclick="switchTab('governance')">Next: 4. Safety Gates &amp; Sign-Off →</button>
       </div>
     </section>
 
     <!-- ===================== TAB 4: COMMISSIONING & GOVERNANCE ===================== -->
     <section id="tab-governance" class="tab-panel">
+      <div class="what-card guided-only">
+        <span class="what-badge">What this page does</span>
+        <span>Before live servers turn on, the facility passes a 5-step launch checklist and an authorized human engineer must sign off.</span>
+      </div>
       <div class="guided-only">
         <p class="helper-line">Commissioning progresses from L1 to L5, and only authorized human engineers can sign off — blocked assets cannot be approved directly.</p>
       </div>
@@ -1023,12 +1133,30 @@
           </table>
         </div>
       </div>
+      <div class="next-step-bar" style="justify-content:flex-start;">
+        <button class="btn-ghost" onclick="switchTab('agents')">← Back: 3. AI Review &amp; Critic</button>
+      </div>
     </section>
   </main>
 
+  <div id="tour-backdrop" class="tour-backdrop" onclick="endTour()"></div>
+  <div id="tour-card" class="tour-card" role="dialog" aria-modal="true" aria-label="45-Second Guided Tour">
+    <div id="tour-step-tag" class="tour-step-tag">Step 1 of 4</div>
+    <div id="tour-title" class="tour-title">Overall Launch Score</div>
+    <p id="tour-body" class="tour-body"></p>
+    <div class="tour-actions">
+      <button class="btn-ghost" onclick="endTour()">Skip Tour</button>
+      <div style="display:flex; gap:8px;">
+        <button id="tour-prev" class="btn-ghost" onclick="moveTour(-1)">← Back</button>
+        <button id="tour-next" class="btn" onclick="moveTour(1)">Next →</button>
+      </div>
+    </div>
+  </div>
+  <div id="toast" class="toast">Copied to clipboard</div>
+
   <footer class="site-footer">
     <span>© 2026 Nikhil Bhoite · DataCenter IQ · All Rights Reserved</span>
-    <span>Synthetic DC-001 Showcase · Advisory-Only · <a href="https://github.com/nikhilbhoite9596/ai-native-datacenter-npi-intelligence" target="_blank" rel="noopener">GitHub Repository ↗</a></span>
+    <span><span class="pro-only" style="color:var(--accent); margin-right:10px;">Shortcuts: 1–4 · G · S · R</span>Synthetic DC-001 Showcase · Advisory-Only · <a href="https://github.com/nikhilbhoite9596/ai-native-datacenter-npi-intelligence" target="_blank" rel="noopener">GitHub Repository ↗</a></span>
   </footer>
 
   <script>
@@ -1126,8 +1254,30 @@
       runGovPreset("COMMISSIONING_LEAD", "APPROVED", "Baseline direct human approval attempt on CRITICAL_BLOCK (fail-closed denial).");
     }
 
+    const FRIENDLY_NAMES = {
+      "SWG-001": "Main Power Switchgear",
+      "UPS-001": "Backup Battery Power",
+      "CDU-001": "Liquid Cooling Pump Unit",
+      "RCK-001": "AI Server Rack (120 kW)",
+    };
+    const PRO_NAMES = {
+      "SWG-001": "MV Main Switchgear",
+      "UPS-001": "2.5 MW Modular UPS",
+      "CDU-001": "1.2 MW D2C Liquid CDU",
+      "RCK-001": "120 kW AI Compute Rack",
+    };
+    function gateLabel(gate) {
+      if (document.body.classList.contains("mode-guided")) {
+        return gate === "ELIGIBLE_FOR_HUMAN_APPROVAL"
+          ? "READY — Awaiting Human Sign-Off"
+          : "STOP — Not Safe to Launch";
+      }
+      return gate;
+    }
+
     function applyRemediation() {
       if (!SNAPSHOT) return;
+      const isGuided = document.body.classList.contains("mode-guided");
       const live = computeOverallLive();
       const anySimulated = Object.values(live.fixedMap).some(Boolean);
       const stagePill = document.getElementById("remed-stage-pill");
@@ -1143,11 +1293,13 @@
       }
       Object.entries(REMED_KEYS).forEach(([assetId, elId]) => {
         document.getElementById(`lbl-${elId}`).classList.toggle("on", live.fixedMap[assetId]);
+        const subEl = document.getElementById(`sub-${assetId}`);
+        if (subEl) subEl.textContent = isGuided ? FRIENDLY_NAMES[assetId] : PRO_NAMES[assetId];
       });
 
       // Global Gate Pill
       const gPill = document.getElementById("global-gate-pill");
-      gPill.textContent = live.gate;
+      gPill.textContent = gateLabel(live.gate);
       gPill.className = "pill " + (live.gate === "ELIGIBLE_FOR_HUMAN_APPROVAL" ? "pill-ok" : "pill-block");
 
       // Score Ring
@@ -1226,10 +1378,13 @@
       const actions = SNAPSHOT.open_items.filter(i => i.asset_id === SELECTED_ASSET);
       const liveState = getAssetLiveState(SELECTED_ASSET);
 
-      document.getElementById("insp-title").textContent = `${asset.asset_id} Inspector`;
+      const isGuided = document.body.classList.contains("mode-guided");
+      document.getElementById("insp-title").textContent = isGuided
+        ? `${FRIENDLY_NAMES[asset.asset_id] || asset.asset_id} (${asset.asset_id})`
+        : `${asset.asset_id} Inspector`;
       document.getElementById("insp-subtitle").textContent = asset.name;
       const gEl = document.getElementById("insp-gate");
-      gEl.textContent = liveState.gate;
+      gEl.textContent = gateLabel(liveState.gate);
       gEl.className = "pill " + (liveState.gate === "ELIGIBLE_FOR_HUMAN_APPROVAL" ? "pill-ok" : "pill-block");
 
       const reqHtml = reqs.map(r => `<div class="kv-row"><span>${esc(r.requirement_id)} · ${esc(r.title)}</span><span class="rev-badge">${esc(r.required_spec_revision)}</span></div>`).join("");
@@ -1245,19 +1400,25 @@
         ? `<div style="font-size:11.5px; color:#6ee7b7;">All simulated blockers resolved for ${esc(asset.asset_id)}.</div>`
         : actions.map(a => `<div class="kv-row"><span><code>${esc(a.item_id)}</code> ${esc(a.description)}</span><span class="mono" style="color:#fcd34d;">D+${a.due_days}</span></div>`).join("");
 
+      const techOpenAttr = isGuided ? "" : "open";
       document.getElementById("insp-content").innerHTML = `
-        <div class="insp-block">
-          <h4>Asset Metadata</h4>
-          <div class="kv-row"><span>Domain</span><span class="mono">${esc(asset.domain)}</span></div>
-          <div class="kv-row"><span>Subsystem</span><span>${esc(asset.subsystem)}</span></div>
-          <div class="kv-row"><span>Supplier</span><span class="mono">${esc(asset.supplier_id)}</span></div>
-          <div class="kv-row"><span>Target Cx Level</span><span class="mono">${esc(asset.target_cx_level)}</span></div>
-          <div class="kv-row"><span>Live NPI Score</span><span class="mono" style="font-weight:700; color:${liveState.score >= 80 ? "#6ee7b7" : "#fca5a5"};">${liveState.score.toFixed(1)} / 100</span></div>
-        </div>
-        <div class="insp-block"><h4>Requirements (${reqs.length})</h4>${reqHtml}</div>
-        <div class="insp-block"><h4>SHA-256 Evidence Trail (${evds.length})</h4>${evdHtml}</div>
-        <div class="insp-block"><h4>Findings &amp; Gate Status</h4>${findingsHtml}</div>
-        <div class="insp-block"><h4>Open Actions</h4>${actionsHtml}</div>
+        <div class="insp-block"><h4>${isGuided ? "Why it's stopped" : "Findings &amp; Gate Status"}</h4>${findingsHtml}</div>
+        <div class="insp-block"><h4>${isGuided ? "How to fix it" : "Open Actions"}</h4>${actionsHtml}</div>
+        <details class="tech-details" ${techOpenAttr}>
+          <summary>Show Technical Details ▾ (${reqs.length} reqs · ${evds.length} SHA-256 files)</summary>
+          <div style="display:grid; gap:10px;">
+            <div class="insp-block">
+              <h4>Asset Metadata</h4>
+              <div class="kv-row"><span>Domain</span><span class="mono">${esc(asset.domain)}</span></div>
+              <div class="kv-row"><span>Subsystem</span><span>${esc(asset.subsystem)}</span></div>
+              <div class="kv-row"><span>Supplier</span><span class="mono">${esc(asset.supplier_id)}</span></div>
+              <div class="kv-row"><span>Target Cx Level</span><span class="mono">${esc(asset.target_cx_level)}</span></div>
+              <div class="kv-row"><span>Live NPI Score</span><span class="mono" style="font-weight:700; color:${liveState.score >= 80 ? "#6ee7b7" : "#fca5a5"};">${liveState.score.toFixed(1)} / 100</span></div>
+            </div>
+            <div class="insp-block"><h4>Requirements (${reqs.length})</h4>${reqHtml}</div>
+            <div class="insp-block"><h4>SHA-256 Evidence Trail (${evds.length})</h4>${evdHtml}</div>
+          </div>
+        </details>
       `;
     }
 
@@ -1357,6 +1518,16 @@
       pill.textContent = allOk ? "VERIFIED" : "FAILED";
       pill.className = "pill " + (allOk ? "pill-ok" : "pill-block");
 
+      const elVerdict = document.getElementById("el-verdict");
+      if (elVerdict) {
+        elVerdict.className = "verdict-banner guided-only " + (allOk ? "pass" : "fail");
+        elVerdict.textContent = allOk
+          ? "PASS — Plenty of backup power if one unit fails, and power quality is clean and safe."
+          : (headroomPct < 15
+              ? "FAIL — If one backup unit fails, servers risk losing power. Add a module or reduce load."
+              : "FAIL — Electrical safety limit exceeded (check red tiles below for power noise, fault rating, or heat).");
+      }
+
       document.getElementById("el-tiles").innerHTML = checks.map(c =>
         `<div class="tile ${c.ok ? "pass" : "fail"}"><div class="lbl">${c.lbl}</div><div class="val" style="color:${c.ok ? "#6ee7b7" : "#fca5a5"}">${c.val}</div><div class="sub">${c.sub} · ${c.ok ? "PASS" : "FAIL"}</div></div>`
       ).join("");
@@ -1430,6 +1601,16 @@
       const pill = document.getElementById("th-overall-pill");
       pill.textContent = allOk ? "VERIFIED" : "FAILED";
       pill.className = "pill " + (allOk ? "pill-ok" : "pill-block");
+
+      const thVerdict = document.getElementById("th-verdict");
+      if (thVerdict) {
+        thVerdict.className = "verdict-banner guided-only " + (allOk ? "pass" : "fail");
+        thVerdict.textContent = allOk
+          ? `PASS — Cooling water stays safely within the ${ashrae} limit with healthy pump pressure and no leaks.`
+          : (!okTemp
+              ? `FAIL — Water is too warm (${supplyC.toFixed(1)}°C > ${maxTemp}°C limit). Lower supply temperature.`
+              : "FAIL — Cooling safety limit exceeded (check red tiles below for pump pressure, capacity, or leak rate).");
+      }
 
       document.getElementById("th-tiles").innerHTML = checks.map(c =>
         `<div class="tile ${c.ok ? "pass" : "fail"}"><div class="lbl">${c.lbl}</div><div class="val" style="color:${c.ok ? "#6ee7b7" : "#fca5a5"}">${c.val}</div><div class="sub">${c.sub} · ${c.ok ? "PASS" : "FAIL"}</div></div>`
@@ -1647,7 +1828,133 @@
       document.getElementById("mode-btn-guided").classList.toggle("active", m === "guided");
       document.getElementById("mode-btn-pro").classList.toggle("active", m === "pro");
       try { localStorage.setItem("dciq_ux_mode", m); } catch (_e) {}
+      if (SNAPSHOT) {
+        applyRemediation();
+      }
     }
+
+    function applyElPreset(preset) {
+      const map = {
+        healthy: { mod: 5, load: 1400, vthd: 1.5, itdd: 3.0, fault: 65, aic: 100, amb: 35 },
+        overload: { mod: 4, load: 1950, vthd: 4.2, itdd: 7.5, fault: 92, aic: 100, amb: 55 },
+        edge: { mod: 5, load: 1700, vthd: 3.0, itdd: 5.0, fault: 85, aic: 100, amb: 40 },
+      }[preset];
+      if (!map) return;
+      document.getElementById("el-mod").value = map.mod;
+      document.getElementById("el-load").value = map.load;
+      document.getElementById("el-vthd").value = map.vthd;
+      document.getElementById("el-itdd").value = map.itdd;
+      document.getElementById("el-fault").value = map.fault;
+      document.getElementById("el-aic").value = map.aic;
+      document.getElementById("el-amb").value = map.amb;
+      recalcElectrical();
+    }
+
+    function applyThPreset(preset) {
+      const map = {
+        healthy: { cls: "W32", load: 850, sup: 26.0, dt: 10.0, dp: 130, pfin: 399.2, hold: 120 },
+        overload: { cls: "W32", load: 1180, sup: 35.4, dt: 8.0, dp: 184, pfin: 396.8, hold: 60 },
+        edge: { cls: "W32", load: 1060, sup: 32.0, dt: 10.0, dp: 170, pfin: 398.0, hold: 120 },
+      }[preset];
+      if (!map) return;
+      document.getElementById("th-class").value = map.cls;
+      document.getElementById("th-load").value = map.load;
+      document.getElementById("th-sup").value = map.sup;
+      document.getElementById("th-dt").value = map.dt;
+      document.getElementById("th-dp").value = map.dp;
+      document.getElementById("th-pfin").value = map.pfin;
+      document.getElementById("th-hold").value = map.hold;
+      recalcThermal();
+    }
+
+    const TOUR_STEPS = [
+      { target: "card-kpi-ring", tab: "mission", title: "1. Overall Launch Score", body: "This dial shows whether the data center is safe to turn on. Right now DC-001 scores 42.5/100 (STOP — Not Safe to Launch) because 4 critical checks are blocked." },
+      { target: "card-digital-twin", tab: "mission", title: "2. Live Facility Map", body: "Power flows from the Grid through Switchgear (SWG-001) and Backup Batteries (UPS-001) to the AI Server Rack (RCK-001). Click any box to see why it is red and how to fix it." },
+      { target: "card-remediation", tab: "mission", title: "3. 'What-If' Fix Simulator", body: "Flip these switches to preview what happens if engineers fix each blocker. Notice they are clearly marked 'Simulated' — they never fake a real field approval." },
+      { target: "nav-tab-governance", tab: "governance", title: "4. Human-Only Safety Gate", body: "Before turning on live servers, the facility passes a 5-step launch checklist and a human engineer must sign off. AI agents are strictly blocked from approving." },
+    ];
+    let TOUR_IDX = -1;
+
+    function startTour() {
+      TOUR_IDX = 0;
+      renderTourStep();
+    }
+
+    function moveTour(delta) {
+      TOUR_IDX += delta;
+      if (TOUR_IDX < 0) TOUR_IDX = 0;
+      if (TOUR_IDX >= TOUR_STEPS.length) { endTour(); return; }
+      renderTourStep();
+    }
+
+    function renderTourStep() {
+      document.querySelectorAll(".tour-highlight").forEach(el => el.classList.remove("tour-highlight"));
+      const step = TOUR_STEPS[TOUR_IDX];
+      switchTab(step.tab);
+      const targetEl = document.getElementById(step.target);
+      if (targetEl) {
+        targetEl.classList.add("tour-highlight");
+        targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      document.getElementById("tour-step-tag").textContent = `Step ${TOUR_IDX + 1} of ${TOUR_STEPS.length}`;
+      document.getElementById("tour-title").textContent = step.title;
+      document.getElementById("tour-body").textContent = step.body;
+      document.getElementById("tour-prev").style.visibility = TOUR_IDX === 0 ? "hidden" : "visible";
+      document.getElementById("tour-next").textContent = TOUR_IDX === TOUR_STEPS.length - 1 ? "Finish Tour ✓" : "Next →";
+      document.getElementById("tour-backdrop").classList.add("active");
+      document.getElementById("tour-card").classList.add("active");
+    }
+
+    function endTour() {
+      TOUR_IDX = -1;
+      document.querySelectorAll(".tour-highlight").forEach(el => el.classList.remove("tour-highlight"));
+      document.getElementById("tour-backdrop").classList.remove("active");
+      document.getElementById("tour-card").classList.remove("active");
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      if (!t) return;
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 2400);
+    }
+
+    async function copyExecutiveSummary() {
+      if (!SNAPSHOT) return;
+      const live = computeOverallLive();
+      const summary = [
+        "DataCenter IQ — Executive Readiness Brief",
+        `Project: ${SNAPSHOT.project.project_id} (${SNAPSHOT.project.site} ${SNAPSHOT.project.facility})`,
+        `Overall Gate: ${live.gate}`,
+        `NPI Readiness Score: ${live.avgScore.toFixed(1)} / 100`,
+        `Assets Blocked: ${live.blocked} / 4`,
+        `Config Conflicts: ${live.conflicts}`,
+        `Open Critical Items: ${live.openItems}`,
+        `Simulation Active: ${Object.values(live.fixedMap).some(Boolean) ? "YES (What-If Only)" : "NO (Baseline)"}`,
+        "© Nikhil Bhoite · DataCenter IQ",
+      ].join("\n");
+      try {
+        await navigator.clipboard.writeText(summary);
+        showToast("Executive Summary copied ✓");
+      } catch (_e) {
+        showToast("Copy unavailable in this browser");
+      }
+    }
+
+    document.addEventListener("keydown", (ev) => {
+      const tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toLowerCase() : "";
+      if (tag === "input" || tag === "textarea" || tag === "select" || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      const k = ev.key.toLowerCase();
+      if (k === "1") switchTab("mission");
+      else if (k === "2") switchTab("simulators");
+      else if (k === "3") switchTab("agents");
+      else if (k === "4") switchTab("governance");
+      else if (k === "g") setUXMode(document.body.classList.contains("mode-guided") ? "pro" : "guided");
+      else if (k === "s") { setAllRemediation(true); showToast("Simulated all 4 fixes"); }
+      else if (k === "r") { setAllRemediation(false); showToast("Reset DC-001 baseline"); }
+      else if (k === "escape" && TOUR_IDX >= 0) endTour();
+    });
 
     function dismissQuickStart() {
       const el = document.getElementById("quickstart-bar");
